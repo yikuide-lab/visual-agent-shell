@@ -1,7 +1,7 @@
 {
   "name": "visual-agent-shell",
   "productName": "Visual Agent Shell",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Visual Agent Shell (VAS) — 以 pi / dsh / Kimi CLI / OpenCode CLI 为可切换内核的桌面客户端",
   "license": "SEE LICENSE IN LICENSE",
   "author": "community",
