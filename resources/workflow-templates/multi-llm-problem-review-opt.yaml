@@ -4,7 +4,7 @@ metadata:
   name: multi-llm-problem-review-opt
   title: Multi-LLM Problem Review & Summary Opt
   description: |-
-    Analyze a user-specified problem with parallel LLM reviews, then summarize. Pass run param PROBLEM (or QUESTION). Fix: reroute review-quality/summarize off the failing opencode-go session-dependent route to kimi-coding/k3; add retry policy.
+    Analyze a user-specified problem with parallel LLM reviews, then summarize. Pass run param PROBLEM (or QUESTION).
 spec:
   steps:
   - id: collect-context

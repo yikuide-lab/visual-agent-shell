@@ -118,6 +118,69 @@ npm run dist:dir       # empaqueter sous forme de répertoire, sans créer d’i
 
 Consultez [docs/architecture.md](docs/architecture.md) pour la conception détaillée. Ce document est rédigé en chinois.
 
+## Workflows VAS
+
+Les workflows sont une fonctionnalité distinctive de VAS. Un workflow décrit une tâche en plusieurs étapes sous la forme d’un graphe orienté. Chaque étape indique les étapes dont elle dépend, et les étapes dont les dépendances sont terminées peuvent s’exécuter en parallèle, dans la limite de concurrence configurée. Le noyau Workflow est intégré à VAS : le moteur se trouve dans `resources/workflow-engine/` et s’exécute via `resources/workflow-agent.mjs`. Il est toujours disponible et ne nécessite pas l’installation séparée d’un agent en ligne de commande.
+
+Les définitions de workflow utilisent du YAML avec `apiVersion: workflow-wise/v1`.
+
+### Conception, bibliothèque et modèles
+
+Ouvrez **Workflow** depuis la palette de commandes pour accéder à l’atelier de workflows. Ses pages servent aux tâches suivantes :
+
+- **Bibliothèque du projet** : gérer les workflows disponibles pour le projet. Cliquez sur le nom d’un workflow pour ouvrir sa conception, ou ajoutez un workflow à partir d’un modèle.
+- **Conception** : modifier le workflow sur un canevas visuel. Disposez les étapes, reliez les dépendances et configurez chaque nœud. L’assistant de conception peut générer ou réviser le YAML du workflow à partir d’une description en langage naturel.
+- **Exécution** : consulter la structure de l’exécution en cours et l’état de chaque étape.
+- **Place de marché** : parcourir les modèles publics et les workflows partagés de la place de marché AWF, puis les importer localement. Les éléments publics peuvent être consultés et importés sans connexion.
+- **Configuration des nœuds** : configurer les associations de modèles, la politique en cas d’échec et la politique d’exécution des scripts.
+- **Collaboration** : inviter des membres et coordonner le travail collaboratif sur les workflows.
+
+Les workflows du projet sont enregistrés dans `.vca/workflows/` du projet. Les workflows de la bibliothèque globale locale sont enregistrés dans `userData/workflow-global/`, ce qui permet de les réutiliser dans plusieurs projets. Les modèles intégrés sont fournis dans `resources/workflow-templates/`. L’application d’un modèle copie son YAML dans `.vca/workflows/` du projet.
+
+Les modèles intégrés comprennent la revue de code automatisée, un pipeline de déploiement, la revue de code par plusieurs modèles, le développement par plusieurs modèles, la revue et la révision de documents, l’analyse de problèmes, l’analyse de questions financières, les questions-réponses d’experts en aquaculture, un exemple d’utilisation des ressources et un processus d’auto-évaluation supervisé.
+
+### Types d’étapes
+
+| Type d’étape | Fonction |
+| --- | --- |
+| `script` | Exécuter une commande shell. |
+| `task` | Demander à un agent d’accomplir une tâche dans sa propre session. |
+| `llm` | Envoyer une instruction à un modèle de langage. |
+| `approval` | Suspendre l’exécution et attendre une décision humaine. |
+| `sub_workflow` | Exécuter un autre workflow comme une étape. |
+| `use` | Appeler un outil ou une opération MCP déclarés pour le workflow. |
+| `doc_edit` | Réviser un document à partir de suggestions de modification. |
+| `collab_peer` | Échanger du travail avec les participants à la collaboration. |
+| `knowledge` | Rechercher des informations dans la base de connaissances. La recherche est en lecture seule. |
+
+Dans le concepteur, les outils de la palette des capacités peuvent être placés sur le canevas sous forme de nœuds `use`, `knowledge` ou `task` de compétence. Un modèle déposé sur un nœud LLM est enregistré comme modèle local attribué à cette étape.
+
+### Exécution et résultats partagés
+
+- **Dépendances et concurrence** : une étape est lancée lorsque toutes ses dépendances sont terminées ou ignorées. La concurrence effective est limitée par le workflow, le coordinateur et les ressources disponibles.
+- **Vision partagée (Shared vision)** : les étapes échangent un état partagé par l’intermédiaire de la vision partagée de l’exécution. Une étape peut y fusionner des champs ou y ajouter du texte. Les étapes suivantes reçoivent aussi les sorties des étapes précédentes.
+- **Points d’approbation** : une étape `approval` s’arrête à un point d’approbation jusqu’à ce qu’une décision soit soumise. L’exécution se poursuit selon cette décision.
+- **Gestion des échecs** : une étape peut être réessayée. Sa politique `on_failure` peut faire échouer l’exécution, ignorer l’étape ou lancer une compensation.
+- **Reprise** : après un échec, l’exécution peut reprendre à partir de l’étape en échec. Les étapes déjà réussies sont ignorées et l’état partagé est restauré.
+- **Superviseur et graphes dynamiques** : un superviseur peut examiner la progression et ajuster les étapes qui ne sont pas terminées. En mode conventionnel, le workflow commence avec des étapes définies. En mode dynamique sans graine, il commence avec un graphe vide et le superviseur construit les étapes pendant l’exécution.
+- **Routage des modèles** : les étapes LLM peuvent déclarer un domaine, une difficulté et un rôle. Les paramètres du workflow associent ces déclarations à des modèles, afin que les différentes étapes utilisent des modèles adaptés à leur travail.
+- **Isolation de l’espace de travail** : une étape `llm` ou `task` peut demander un espace de travail isolé. Dans un projet Git, cette étape reçoit son propre worktree Git.
+- **Export du rapport** : le résultat du workflow peut être exporté en Markdown, HTML, PDF ou PNG. Les formats HTML, PDF et PNG utilisent une mise en page de rapport sur fond blanc avec des accents bleu-vert.
+
+### Politique d’exécution des scripts
+
+Les étapes de script exécutent des commandes shell avec les droits de l’utilisateur actuel. La politique d’exécution des scripts comporte trois réglages :
+
+| Réglage | Comportement |
+| --- | --- |
+| `deny` | Refuser les étapes de script. Utilisez ce réglage pour les workflows importés depuis une source non fiable. |
+| `workspace-only` | Autoriser les étapes de script et limiter leur répertoire de travail à l’espace de travail. C’est le réglage par défaut. |
+| `allow` | Autoriser les étapes de script sans limiter le répertoire de travail. |
+
+`workspace-only` limite le répertoire de travail. Ce réglage n’isole pas le processus et ne limite pas toutes les opérations sur les fichiers et le réseau que la commande peut effectuer.
+
+La spécification du noyau de workflow se trouve dans [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), et la mise en page des rapports est décrite dans [docs/workflow-report-document.md](docs/workflow-report-document.md). Ces documents sont rédigés en chinois.
+
 ## Extensions
 
 Une extension VAS est un **paquet de ressources statiques** contenant `vca-plugin.json`, avec des Skills, une configuration MCP et des métadonnées de commandes. Le processus principal **n’exécute pas** le JavaScript contenu dans le paquet. Les extensions sont installées dans `userData/plugins/<name>/` de l’application.

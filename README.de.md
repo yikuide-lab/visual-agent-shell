@@ -118,6 +118,69 @@ npm run dist:dir       # Als Verzeichnis paketieren, ohne ein Installationsprogr
 
 Das ausführliche Design steht in [docs/architecture.md](docs/architecture.md). Dieses Dokument ist auf Chinesisch verfasst.
 
+## VAS-Workflows
+
+Workflows sind eine besondere Funktion von VAS. Ein Workflow beschreibt eine mehrstufige Aufgabe als gerichteten Graphen. Jeder Schritt nennt die Schritte, von denen er abhängt. Schritte, deren Abhängigkeiten abgeschlossen sind, können innerhalb der eingestellten Nebenläufigkeitsgrenze parallel ausgeführt werden. Der Workflow-Kernel ist in VAS integriert: Die Engine liegt in `resources/workflow-engine/` und wird über `resources/workflow-agent.mjs` ausgeführt. Sie ist immer verfügbar und erfordert keine separat installierte Agent-CLI.
+
+Workflow-Definitionen verwenden YAML mit `apiVersion: workflow-wise/v1`.
+
+### Entwurf, Bibliothek und Vorlagen
+
+Öffnen Sie **Workflow** über die Befehlspalette, um das Workflow-Studio aufzurufen. Die Seiten dienen folgenden Aufgaben:
+
+- **Projektbibliothek**: die für das Projekt verfügbaren Workflows verwalten. Klicken Sie auf den Namen eines Workflows, um seinen Entwurf zu öffnen, oder fügen Sie einen Workflow aus einer Vorlage hinzu.
+- **Entwurf**: den Workflow auf einer visuellen Arbeitsfläche bearbeiten. Ordnen Sie Schritte an, verbinden Sie Abhängigkeiten und konfigurieren Sie jeden Knoten. Der Entwurfsassistent kann das Workflow-YAML anhand einer Beschreibung in natürlicher Sprache erzeugen oder überarbeiten.
+- **Ausführung**: die Struktur der aktuellen Ausführung und den Status jedes Schritts anzeigen.
+- **Marktplatz**: öffentliche Vorlagen und geteilte Workflows auf dem AWF-Marktplatz ansehen und lokal importieren. Öffentliche Inhalte lassen sich ohne Anmeldung ansehen und importieren.
+- **Knotenkonfiguration**: Modellzuordnungen, die Fehlerbehandlung und die Richtlinie für die Skriptausführung konfigurieren.
+- **Zusammenarbeit**: Mitglieder einladen und die gemeinsame Arbeit an Workflows koordinieren.
+
+Projekt-Workflows werden in `.vca/workflows/` des Projekts gespeichert. Workflows in der lokalen globalen Bibliothek werden in `userData/workflow-global/` gespeichert und können projektübergreifend wiederverwendet werden. Integrierte Vorlagen liegen in `resources/workflow-templates/`. Beim Anwenden einer Vorlage wird ihr YAML nach `.vca/workflows/` des Projekts kopiert.
+
+Zu den integrierten Vorlagen gehören automatisierte Codeprüfung, eine Deployment-Pipeline, Codeprüfung mit mehreren Modellen, Programmierung mit mehreren Modellen, Dokumentprüfung und -überarbeitung, Problemanalyse, Analyse finanzieller Fragen, Fragen und Antworten von Fachleuten für Aquakultur, ein Beispiel zur Ressourcennutzung und ein überwachter Selbstfeedback-Ablauf.
+
+### Schritttypen
+
+| Schritttyp | Zweck |
+| --- | --- |
+| `script` | Einen Shell-Befehl ausführen. |
+| `task` | Einen Agenten eine Aufgabe in einer eigenen Sitzung erledigen lassen. |
+| `llm` | Eine Eingabe an ein Sprachmodell senden. |
+| `approval` | Die Ausführung anhalten und auf eine menschliche Entscheidung warten. |
+| `sub_workflow` | Einen anderen Workflow als Schritt ausführen. |
+| `use` | Ein für den Workflow deklariertes Werkzeug oder eine MCP-Operation aufrufen. |
+| `doc_edit` | Ein Dokument anhand von Änderungsvorschlägen überarbeiten. |
+| `collab_peer` | Arbeitsinhalte mit Teilnehmern der Zusammenarbeit austauschen. |
+| `knowledge` | Informationen aus der Wissensdatenbank abrufen. Der Abruf ist schreibgeschützt. |
+
+Im Designer können Werkzeuge aus der Palette der Fähigkeiten als `use`-, `knowledge`- oder Skill-`task`-Knoten auf der Arbeitsfläche abgelegt werden. Ein Modell, das auf einen LLM-Knoten gezogen wird, wird als lokale Modellzuweisung für diesen Schritt gespeichert.
+
+### Ausführung und gemeinsame Ergebnisse
+
+- **Abhängigkeiten und Nebenläufigkeit**: Ein Schritt wird ausgeführt, sobald alle seine Abhängigkeiten abgeschlossen oder übersprungen sind. Die tatsächliche Nebenläufigkeit wird durch den Workflow, den Koordinator und die verfügbaren Ressourcen begrenzt.
+- **Gemeinsame Sicht (Shared vision)**: Die Schritte tauschen über die gemeinsame Sicht der Ausführung einen gemeinsamen Zustand aus. Ein Schritt kann Felder in diesen Zustand übernehmen oder Text anhängen. Nachfolgende Schritte erhalten außerdem die Ausgaben früherer Schritte.
+- **Freigabepunkte**: Ein `approval`-Schritt hält an einem Freigabepunkt an, bis eine Entscheidung übermittelt wird. Die Ausführung wird entsprechend dieser Entscheidung fortgesetzt.
+- **Fehlerbehandlung**: Ein Schritt kann wiederholt werden. Seine Richtlinie `on_failure` kann die Ausführung fehlschlagen lassen, den Schritt überspringen oder eine Kompensation ausführen.
+- **Fortsetzen**: Nach einem Fehler kann die Ausführung beim fehlgeschlagenen Schritt fortgesetzt werden. Bereits erfolgreiche Schritte werden übersprungen, und der gemeinsame Zustand wird wiederhergestellt.
+- **Supervisor und dynamische Graphen**: Ein Supervisor kann den Fortschritt prüfen und noch nicht abgeschlossene Schritte anpassen. Im konventionellen Modus beginnt der Workflow mit festgelegten Schritten. Im dynamischen Modus ohne Ausgangsgraph beginnt er mit einem leeren Graphen, und der Supervisor erstellt die Schritte während der Ausführung.
+- **Modellrouting**: LLM-Schritte können einen Fachbereich, einen Schwierigkeitsgrad und eine Rolle angeben. Die Workflow-Einstellungen ordnen diese Angaben Modellen zu, sodass verschiedene Schritte Modelle verwenden können, die zu ihrer Aufgabe passen.
+- **Isolation des Arbeitsbereichs**: Ein `llm`- oder `task`-Schritt kann einen isolierten Arbeitsbereich anfordern. In einem Git-Projekt erhält dieser Schritt einen eigenen Git-Worktree.
+- **Berichtsexport**: Die Ergebnisse eines Workflows können als Markdown, HTML, PDF oder PNG exportiert werden. HTML, PDF und PNG verwenden ein Berichtslayout mit weißem Seitenhintergrund und blaugrünen Akzenten.
+
+### Richtlinie für die Skriptausführung
+
+Skriptschritte führen Shell-Befehle mit den Rechten des aktuellen Benutzers aus. Die Richtlinie für die Skriptausführung hat drei Einstellungen:
+
+| Einstellung | Verhalten |
+| --- | --- |
+| `deny` | Skriptschritte ablehnen. Verwenden Sie diese Einstellung für Workflows, die aus einer nicht vertrauenswürdigen Quelle importiert wurden. |
+| `workspace-only` | Skriptschritte zulassen und ihr Arbeitsverzeichnis auf den Arbeitsbereich beschränken. Dies ist die Standardeinstellung. |
+| `allow` | Skriptschritte zulassen, ohne das Arbeitsverzeichnis zu beschränken. |
+
+`workspace-only` beschränkt das Arbeitsverzeichnis. Die Einstellung isoliert den Prozess nicht und begrenzt nicht alle Datei- und Netzwerkoperationen, die der Befehl ausführen kann.
+
+Die Spezifikation des Workflow-Kernels steht in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), das Berichtslayout in [docs/workflow-report-document.md](docs/workflow-report-document.md). Diese Dokumente sind auf Chinesisch verfasst.
+
 ## Plugins
 
 Ein VAS-Plugin ist ein **statisches Ressourcenpaket** mit `vca-plugin.json`, das Skills, MCP-Konfiguration und Metadaten für Befehle enthält. Der Hauptprozess **führt kein** JavaScript aus dem Paket aus. Plugins werden unter `userData/plugins/<name>/` der Anwendung installiert.

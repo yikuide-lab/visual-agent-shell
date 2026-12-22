@@ -13,7 +13,7 @@ import {
 } from "./workflow-user-templates";
 
 /**
- * 内置工作流模板（随包分发于 resources/workflow-templates/；历史上自 dsh examples 迁入）。
+ * 内置工作流模板（随包分发于 resources/workflow-templates/）。
  * 「应用模板」把 YAML 复制到目标项目的 `.vca/workflows/<id>.yaml`，
  * workflow-agent 内核随后可按 workflowName 直接启动。
  */

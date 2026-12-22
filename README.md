@@ -118,6 +118,69 @@ npm run dist:dir       # package as a directory, without building an installer
 
 See [docs/architecture.md](docs/architecture.md) for the detailed design. This document is written in Chinese.
 
+## VAS workflows
+
+Workflows are a distinctive feature of VAS. A workflow describes a multi-step task as a directed graph. Each step lists the steps it depends on, and steps whose dependencies have finished can run concurrently, within the configured concurrency limit. The Workflow kernel is built into VAS: the engine is included in `resources/workflow-engine/` and runs through `resources/workflow-agent.mjs`. It is always available and does not require a separately installed agent CLI.
+
+Workflow definitions use YAML with `apiVersion: workflow-wise/v1`.
+
+### Design, library, and templates
+
+Open **Workflow** from the command palette to enter the workflow studio. Its pages cover the following tasks:
+
+- **Project library**: manage the workflows available to the project. Click a workflow name to open its design, or add a workflow from a template.
+- **Design**: edit the workflow on a visual canvas. Arrange steps, connect dependencies, and configure each node. The design assistant can generate or revise the workflow YAML from a natural-language description.
+- **Run**: view the topology of the current run and the status of each step.
+- **Marketplace**: browse public templates and shared workflows in the AWF marketplace and import them locally. Public items can be browsed and imported without signing in.
+- **Node configuration**: configure model bindings, the failure policy, and the script execution policy.
+- **Collaboration**: invite members and coordinate collaborative workflow work.
+
+Project workflows are stored in the project's `.vca/workflows/`. Workflows in the local global library are stored in `userData/workflow-global/`, so they can be reused across projects. Built-in templates are distributed in `resources/workflow-templates/`. Applying a template copies its YAML into the project's `.vca/workflows/`.
+
+The built-in templates include automated code review, a deployment pipeline, multi-model code review, multi-model coding, document review and revision, problem review, financial question analysis, aquaculture expert Q&A, resource usage, and supervised self-feedback.
+
+### Step types
+
+| Step type | Purpose |
+| --- | --- |
+| `script` | Run a shell command. |
+| `task` | Ask an agent to carry out a task in its own session. |
+| `llm` | Send a prompt to a language model. |
+| `approval` | Pause the run and wait for a human decision. |
+| `sub_workflow` | Run another workflow as a step. |
+| `use` | Call a tool or MCP operation declared for the workflow. |
+| `doc_edit` | Revise a document using edit suggestions. |
+| `collab_peer` | Exchange work with collaboration participants. |
+| `knowledge` | Retrieve information from the knowledge base. Retrieval is read-only. |
+
+In the designer, tools from the capability palette can be placed on the canvas as `use`, `knowledge`, or skill `task` nodes. A model dropped onto an LLM node is saved as a local model assignment for that step.
+
+### Execution and shared results
+
+- **Dependencies and concurrency**: a step is dispatched after all of its dependencies have completed or been skipped. The effective concurrency is limited by the workflow, the coordinator, and the available resources.
+- **Shared vision**: steps exchange shared state through the run's shared vision. A step can merge fields into that state or append text to it. Downstream steps also receive the outputs of earlier steps.
+- **Approval gates**: an `approval` step stops at a gate until a decision is submitted. The run continues according to that decision.
+- **Failure handling**: a step can retry. Its `on_failure` policy can fail the run, skip the step, or run compensation.
+- **Resume**: after a failure, the run can resume from the failed step. Steps that already succeeded are skipped, and the shared state is restored.
+- **Supervisor and dynamic graphs**: a supervisor can review progress and adjust steps that have not finished. In conventional mode, the workflow starts with defined steps. In seedless dynamic mode, it starts with an empty graph and the supervisor builds the steps during the run.
+- **Model routing**: LLM steps can declare a domain, a difficulty, and a role. Workflow settings bind these declarations to models, so different steps can use models suited to their work.
+- **Workspace isolation**: an `llm` or `task` step can request an isolated workspace. For a Git project, that step receives its own Git worktree.
+- **Report export**: workflow output can be exported as Markdown, HTML, PDF, or PNG. HTML, PDF, and PNG use a report layout with a white page and teal accents.
+
+### Script execution policy
+
+Script steps run shell commands with the permissions of the current user. The script execution policy has three settings:
+
+| Setting | Behavior |
+| --- | --- |
+| `deny` | Reject script steps. Use this for workflows imported from an untrusted source. |
+| `workspace-only` | Allow script steps and restrict their working directory to the workspace. This is the default. |
+| `allow` | Allow script steps without restricting the working directory. |
+
+`workspace-only` restricts the working directory. It does not isolate the process or limit every file and network operation the command can perform.
+
+The workflow kernel specification is in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), and the report layout is described in [docs/workflow-report-document.md](docs/workflow-report-document.md). These documents are written in Chinese.
+
 ## Plugins
 
 A VAS plugin is a **static resource package** containing `vca-plugin.json`, with Skills, MCP configuration, and command metadata. The main process **does not execute** JavaScript inside the package. Plugins are installed under the application's `userData/plugins/<name>/`.
