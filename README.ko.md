@@ -31,6 +31,12 @@
 - **시각화 정독**: 3단 리더에서 논문과 문서를 읽고, 주석을 달고, 읽기 질문을 하며, 전문, 선택한 문단, 수식, 그림, 표에 대한 시각적 해설을 생성할 수 있습니다. [시각화 정독](#시각화-정독)을 참고하세요.
 - **보안 경계**: 렌더러는 전체적으로 샌드박스에서 실행됩니다(`contextIsolation` + `sandbox:true`, Node 기능 없음). 커널 프로그램 이름은 실행기에 고정되어 있으며, 설정에서는 인수와 환경 변수만 추가할 수 있습니다. ACP 클라이언트의 파일 접근은 세션 디렉터리로 제한됩니다. 웹 서비스는 외부 인터페이스에서 수신 대기하지 않습니다.
 
+<p align="center">
+  <img src="docs/images/vas-session.png" alt="VAS 코딩 세션" width="960">
+  <br>
+  <sub>코딩 세션: 에이전트가 재고 모듈을 읽고 재고 가용성 검사를 추가한 뒤, 변경 내용을 차이 보기로 표시합니다.</sub>
+</p>
+
 ## 지원 커널
 
 | 커널 | 연결 프로토콜 | 실행 명령 | 상태 감지 |
@@ -190,6 +196,12 @@ npm run dist:dir       # 설치 프로그램으로 만들지 않은 디렉터리
 
 워크플로 커널 규격은 [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md)에, 보고서 레이아웃은 [docs/workflow-report-document.md](docs/workflow-report-document.md)에 있습니다. 이 문서들은 중국어로 작성되어 있습니다.
 
+<p align="center">
+  <img src="docs/images/vas-workflow-design.png" alt="VAS 워크플로 설계" width="960">
+  <br>
+  <sub>워크플로 설계: 다중 모델 코드 리뷰가 변경 사항을 수집하고 보안, 품질, 설계 검토를 병렬로 실행한 뒤, 결과를 요약하여 승인을 기다립니다.</sub>
+</p>
+
 ## 시각화 정독
 
 시각화 정독은 원문을 보면서 논문과 문서를 이해하도록 돕습니다. 시작 페이지의 “정독” 또는 지식 베이스의 “논문 정독”에서 열 수 있습니다. 로컬 파일과 DOI 또는 arXiv로 지정한 논문을 정독 대기열에 추가할 수 있습니다.
@@ -235,6 +247,12 @@ PDF 리더는 이중 언어 재배치, 주석이 포함된 PDF 내보내기, 어
 프롬프트 템플릿은 대상과 도해 유형에 따라 자동으로 선택됩니다. 결과는 문서별로 로컬에 저장됩니다. 같은 대상과 같은 도해 유형을 다시 요청할 때 원문이 바뀌지 않았다면 저장된 결과가 표시됩니다. 도해를 텍스트로 복사하거나 해당 문서의 노트에 저장할 수 있습니다.
 
 시각화 정독의 설계는 [docs/study-visual-reading.md](docs/study-visual-reading.md)에, 학습 기능은 [docs/learning.md](docs/learning.md)에 설명되어 있습니다. 이 문서들은 중국어로 작성되어 있습니다.
+
+<p align="center">
+  <img src="docs/images/vas-study-reading.png" alt="VAS 시각화 정독" width="960">
+  <br>
+  <sub>시각화 정독: 목차, 본문, 수식, 표를 함께 표시하고 측면 패널에서 읽기를 지원합니다.</sub>
+</p>
 
 ## 플러그인
 

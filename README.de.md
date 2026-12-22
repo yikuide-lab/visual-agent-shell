@@ -31,6 +31,12 @@ Eine Electron-Desktop-Oberfläche, die eine Coding-Agent-CLI in eine visuelle De
 - **Visuelles Studienlesen**: Fachartikel und Dokumente in einem dreispaltigen Lesebereich lesen, Anmerkungen hinzufügen, Lesefragen stellen und visuelle Interpretationen des gesamten Textes, ausgewählter Absätze, Formeln, Abbildungen und Tabellen erzeugen. Siehe [Visuelles Studienlesen](#visuelles-studienlesen).
 - **Sicherheitsgrenzen**: Der Renderer läuft vollständig in einer Sandbox (`contextIsolation` + `sandbox:true`, ohne Node-Funktionen). Die Programmnamen der Kernels sind im Starter festgelegt, und in den Einstellungen lassen sich nur Argumente oder Umgebungsvariablen ergänzen. Der Dateizugriff des ACP-Clients ist auf das Sitzungsverzeichnis beschränkt. Der Webdienst lauscht nicht auf externen Schnittstellen.
 
+<p align="center">
+  <img src="docs/images/vas-session.png" alt="Programmiersitzung in VAS" width="960">
+  <br>
+  <sub>Programmiersitzung: Der Agent liest das Bestandsmodul, ergänzt eine Prüfung der Verfügbarkeit und zeigt die Änderung in einer Differenzansicht.</sub>
+</p>
+
 ## Unterstützte Kernels
 
 | Kernel | Protokoll | Startbefehl | Statuserkennung |
@@ -184,6 +190,12 @@ Skriptschritte führen Shell-Befehle mit den Rechten des aktuellen Benutzers aus
 
 Die Spezifikation des Workflow-Kernels steht in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), das Berichtslayout in [docs/workflow-report-document.md](docs/workflow-report-document.md). Diese Dokumente sind auf Chinesisch verfasst.
 
+<p align="center">
+  <img src="docs/images/vas-workflow-design.png" alt="Entwurf eines VAS-Workflows" width="960">
+  <br>
+  <sub>Workflow-Entwurf: Die Codeprüfung mit mehreren Modellen sammelt die Änderungen, führt Sicherheits-, Qualitäts- und Entwurfsprüfungen parallel aus und fasst die Ergebnisse zur Freigabe zusammen.</sub>
+</p>
+
 ## Visuelles Studienlesen
 
 Das visuelle Studienlesen hilft dabei, Fachartikel und Dokumente zu verstehen, während der Originaltext sichtbar bleibt. Es lässt sich über den Eintrag **Studienlesen** auf der Startseite oder über **Artikel studieren** in der Wissensdatenbank öffnen. Eine lokale Datei oder ein über DOI oder arXiv angegebener Artikel kann in die Lesewarteschlange aufgenommen werden.
@@ -229,6 +241,12 @@ Das Diagramm wird auf der Registerkarte **Diagramm** in der Seitenleiste geöffn
 Die Prompt-Vorlage wird anhand des Objekts und des Diagrammtyps automatisch ausgewählt. Die Ergebnisse werden für jedes Dokument lokal gespeichert. Wird dasselbe Objekt mit demselben Diagrammtyp erneut angefordert und hat sich der Ausgangstext nicht geändert, wird das gespeicherte Ergebnis angezeigt. Das Diagramm kann als Text kopiert oder in den Notizen zum Dokument gespeichert werden.
 
 Der Entwurf des visuellen Studienlesens steht in [docs/study-visual-reading.md](docs/study-visual-reading.md), die Lernfunktionen in [docs/learning.md](docs/learning.md). Diese Dokumente sind auf Chinesisch verfasst.
+
+<p align="center">
+  <img src="docs/images/vas-study-reading.png" alt="Visuelles Studienlesen in VAS" width="960">
+  <br>
+  <sub>Visuelles Studienlesen: Gliederung, Text, Formel und Tabelle werden gemeinsam angezeigt, und die Seitenleiste bietet Lesehilfe.</sub>
+</p>
 
 ## Plugins
 

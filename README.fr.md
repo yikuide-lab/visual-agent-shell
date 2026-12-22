@@ -31,6 +31,12 @@ Une interface de bureau Electron qui transforme un CLI d’agent de codage en ap
 - **Lecture d’étude visuelle** : lire des articles et des documents dans un lecteur à trois volets, ajouter des annotations, poser des questions de lecture et générer des interprétations visuelles du texte entier, des passages sélectionnés, des formules, des figures et des tableaux. Voir [Lecture d’étude visuelle](#lecture-détude-visuelle).
 - **Limites de sécurité** : le moteur de rendu fonctionne entièrement dans un bac à sable (`contextIsolation` + `sandbox:true`, sans capacités Node). Les noms des programmes des noyaux sont fixés dans le lanceur, et les paramètres ne peuvent qu’ajouter des arguments ou des variables d’environnement. L’accès aux fichiers du client ACP est limité au répertoire de la session. Le service web n’écoute pas sur les interfaces externes.
 
+<p align="center">
+  <img src="docs/images/vas-session.png" alt="Session de programmation dans VAS" width="960">
+  <br>
+  <sub>Session de programmation : l’agent lit le module d’inventaire, ajoute une vérification de disponibilité et affiche la modification dans une vue des différences.</sub>
+</p>
+
 ## Noyaux pris en charge
 
 | Noyau | Protocole | Commande de lancement | Détection de l’état |
@@ -184,6 +190,12 @@ Les étapes de script exécutent des commandes shell avec les droits de l’util
 
 La spécification du noyau de workflow se trouve dans [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), et la mise en page des rapports est décrite dans [docs/workflow-report-document.md](docs/workflow-report-document.md). Ces documents sont rédigés en chinois.
 
+<p align="center">
+  <img src="docs/images/vas-workflow-design.png" alt="Conception d’un workflow VAS" width="960">
+  <br>
+  <sub>Conception de workflow : la revue de code multi-modèle collecte les modifications, exécute en parallèle les revues de sécurité, de qualité et de conception, puis synthétise les résultats pour approbation.</sub>
+</p>
+
 ## Lecture d’étude visuelle
 
 La lecture d’étude visuelle aide à comprendre des articles et des documents tout en gardant le texte original sous les yeux. Elle s’ouvre depuis l’entrée **Lecture d’étude** de la page d’accueil ou depuis **Étudier un article** dans la base de connaissances. Un fichier local, ou un article identifié par un DOI ou par arXiv, peut être ajouté à la file de lecture.
@@ -229,6 +241,12 @@ Le schéma s’ouvre dans l’onglet **Schéma** du volet latéral. Ses élémen
 Le modèle d’instruction est choisi automatiquement selon l’objet et le type de schéma. Les résultats sont enregistrés localement pour chaque document. Si le même objet et le même type de schéma sont redemandés alors que le texte source n’a pas changé, le résultat enregistré est affiché. Le schéma peut être copié sous forme de texte ou enregistré dans les notes du document.
 
 La conception de la lecture d’étude visuelle est décrite dans [docs/study-visual-reading.md](docs/study-visual-reading.md), et les fonctions d’apprentissage dans [docs/learning.md](docs/learning.md). Ces documents sont rédigés en chinois.
+
+<p align="center">
+  <img src="docs/images/vas-study-reading.png" alt="Lecture d’étude visuelle dans VAS" width="960">
+  <br>
+  <sub>Lecture d’étude visuelle : le sommaire, le texte, la formule et le tableau sont affichés ensemble, avec l’aide à la lecture dans le panneau latéral.</sub>
+</p>
 
 ## Extensions
 

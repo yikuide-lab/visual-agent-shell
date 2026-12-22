@@ -31,6 +31,12 @@
 - **可视化研读** —— 在三栏阅读器中阅读论文和文档，添加批注、提出助读问题，并为全文、选中段落、公式、插图和表格生成可视化解读。见 [可视化研读](#可视化研读)。
 - **安全边界** —— 渲染端全程沙箱（`contextIsolation` + `sandbox:true`，无 Node 能力）；内核程序名固定在启动器中（设置只能追加参数/环境变量）；ACP 客户端文件能力限制在会话目录内；Web 服务不对外监听。
 
+<p align="center">
+  <img src="docs/images/vas-session.png" alt="VAS 编码会话" width="960">
+  <br>
+  <sub>编码会话：智能体读取库存模块，加入库存可用性检查，并在差异视图中显示修改。</sub>
+</p>
+
 ## 支持的内核
 
 | 内核 | 接入协议 | 启动命令 | 状态探测 |
@@ -191,6 +197,12 @@ npm run dist:dir       # 打包（未打包成安装器的目录形态）
 
 工作流内核规范见 [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md)，报告版式见 [docs/workflow-report-document.md](docs/workflow-report-document.md)。
 
+<p align="center">
+  <img src="docs/images/vas-workflow-design.png" alt="VAS 工作流设计" width="960">
+  <br>
+  <sub>工作流设计：多模型代码审查先收集变更，再并行进行安全、质量和设计审查，最后汇总结果并等待审批。</sub>
+</p>
+
 ## 可视化研读
 
 可视化研读帮助读者在保留原文的同时理解论文和文档。可以从欢迎页的「研读」入口或知识库中的「研读论文」打开。本地文件，以及通过 DOI 或 arXiv 指定的论文，都可以加入研读队列。
@@ -236,6 +248,12 @@ PDF 阅读器支持双语重排、导出带批注的 PDF，以及暗黑和护眼
 提示词模板按对象和图型自动选择。结果按文档保存在本地。再次请求同一对象和同一图型时，如果原文没有变化，直接显示已保存的结果。图解可以复制为文字，也可以存入本篇笔记。
 
 可视化研读的设计见 [docs/study-visual-reading.md](docs/study-visual-reading.md)，学习功能见 [docs/learning.md](docs/learning.md)。
+
+<p align="center">
+  <img src="docs/images/vas-study-reading.png" alt="VAS 可视化研读" width="960">
+  <br>
+  <sub>可视化研读：同时显示目录、正文、公式和表格，侧栏提供助读。</sub>
+</p>
 
 ## 插件
 

@@ -31,6 +31,12 @@ An Electron desktop shell that turns a coding-agent CLI into a visual desktop ap
 - **Visual study reading**: read papers and documents in a three-pane reader, add annotations, ask reading questions, and generate visual interpretations of the whole text, selected passages, formulas, figures, and tables. See [Visual study reading](#visual-study-reading).
 - **Security boundaries**: the renderer is fully sandboxed (`contextIsolation` + `sandbox:true`, with no Node capabilities). Kernel program names are fixed in the launcher, and settings can only add arguments or environment variables. File access for the ACP client is limited to the session directory. The web service does not listen on external interfaces.
 
+<p align="center">
+  <img src="docs/images/vas-session.png" alt="Coding session in VAS" width="960">
+  <br>
+  <sub>A coding session: the agent reads the inventory module, adds an availability check, and shows the change in a diff view.</sub>
+</p>
+
 ## Supported kernels
 
 | Kernel | Protocol | Launch command | Status detection |
@@ -184,6 +190,12 @@ Script steps run shell commands with the permissions of the current user. The sc
 
 The workflow kernel specification is in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), and the report layout is described in [docs/workflow-report-document.md](docs/workflow-report-document.md). These documents are written in Chinese.
 
+<p align="center">
+  <img src="docs/images/vas-workflow-design.png" alt="VAS workflow design" width="960">
+  <br>
+  <sub>Workflow design: multi-model code review collects the changes, runs security, quality, and design reviews in parallel, and summarizes them for approval.</sub>
+</p>
+
 ## Visual study reading
 
 Visual study reading helps you understand papers and documents while keeping the original text in view. You can open it from the **Study** entry on the welcome page or from **Study paper** in the knowledge base. A local file, or a paper identified by DOI or arXiv, can be added to the reading queue.
@@ -229,6 +241,12 @@ The diagram opens on the **Diagram** tab in the side panel. Its points are based
 The prompt template is selected automatically from the object and the diagram type. Results are saved locally for each document. If the same object and diagram type are requested again and the source text has not changed, the saved result is shown. You can copy the diagram as text or save it to the notes for the document.
 
 The design of visual study reading is described in [docs/study-visual-reading.md](docs/study-visual-reading.md), and the learning features are described in [docs/learning.md](docs/learning.md). These documents are written in Chinese.
+
+<p align="center">
+  <img src="docs/images/vas-study-reading.png" alt="Visual study reading in VAS" width="960">
+  <br>
+  <sub>Visual study reading: the outline, document text, formula, and table are shown together, with reading assistance in the side panel.</sub>
+</p>
 
 ## Plugins
 
