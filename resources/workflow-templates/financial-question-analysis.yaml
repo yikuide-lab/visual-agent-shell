@@ -1,0 +1,313 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: financial-question-analysis
+  title: 金融问题分析工作流（多视角并行分析与共识总结）
+  description: |-
+    面向“理论解答 + 数据分析任务”双形态的金融问题分析工作流：受理与题型判定 → 数据与工具规划 → 事实与数据台账抽取 → 三条相互独立的并行分析线（数学理论拆分为“形式化结论 + 可证伪命题”两个长度受限步骤、实证统计、策略映射）→ 交叉质询与共识合成 → 风险与合规独立审查 → 结论与报告合成 → 事实核查 → 人工发布审批。 本次修复：① 路由层剔除会返回 MissingSessionID 的会话型线路，data-plan 与 conclude-report 改走稳定线路；② 理论线保持“形式化结论 / 可证伪命题”拆分， 并进一步收紧单步输出预算（≤700/≤700 tokens）与 JSON 闭合要求，避免 maxTokens 截断；③ 各分析线统一加入字段与体量预算、禁止代码块围栏、要求先闭合 JSON； ④ 保持 step id 与依赖拓扑稳定，避免破坏历史运行记录关联。提示词只描述职责与任务，不包含任何模型或供应商名称。
+spec:
+  steps:
+  - id: intake
+    type: llm
+    role: financial-intake-analyst
+    prompt: |
+      角色：金融问题受理与题型判定分析师。
+      输入：用户原始问题 = $QUESTION；可选背景 = $CONTEXT；可选材料清单 = $ARTIFACTS。
+
+      任务：
+      1) 规范化问题：识别研究对象（标的、市场/交易场所、关键字段如价格、价差、收益率、成交与持仓）、
+         时间范围与数据频率、币种与口径，以及分析意图（理论推导 / 实证数据分析 / 策略设计 / 混合）。
+      2) 判定问题形态 problem_type ∈ {theory, empirical, hybrid} 并给出判定依据；
+         说明该形态下最小可交付物集合（理论：定义、命题、边界条件、反例；实证：数据台账、统计量、检验结论；
+         策略：判别指标、规则、参数、评估协议与失效条件）。
+      3) 若为 empirical/hybrid：给出数据规格需求（字段、频率、样本区间、时区、复权与对齐方式、缺失处理、最小样本量），
+         并逐项标注 $ARTIFACTS 中已满足与缺失的部分。
+      4) 列出歧义点与缺失关键信息，最多 5 个高价值澄清问题。
+      5) 对无法澄清的信息给出显式默认假设，并标注其对结论的影响方向。
+      6) 给出置信度与“是否可直接进入分析”的判断。
+
+      输出：严格 JSON 对象，字段 normalized_question、problem_type、entities[]、deliverables[]、
+      data_requirements[]、missing_inputs[]、ambiguities[]、clarifying_questions[]、assumptions[]、
+      confidence(0-1)、ready_for_analysis(bool)。
+      篇幅约束：数组每项不超过 60 字，整体不超过约 900 tokens；直接输出 JSON，不要代码块围栏，不要前后解释文字。
+      约束：只做问题界定与信息缺口盘点，不得给出任何投资结论、参数选择或买卖建议。
+    model: zai-coding-cn/glm-5.3-flash
+  - id: data-plan
+    type: llm
+    deps:
+    - intake
+    role: research-tool-planner
+    prompt: |
+      角色：金融研究数据与工具规划师（同时面向理论推演与实证计算）。
+      输入：$intake 的规范化问题、problem_type、交付物清单、数据需求与缺失项。
+
+      任务：
+      1) 证据需求拆解，按分析线分别列出：
+         理论线：定义、前提公理、已知分布族与随机过程性质、可检验命题；
+         实证线：价格与价差/收益序列、描述统计与分位数、分布形态检验、平稳性与单位根、
+         自相关与长记忆度量、方差比、波动聚集、结构突变与状态划分；
+         策略线：样本内外划分、成本与滑点假设、基准与对照组、评价指标。
+      2) 为每类证据指定数据源类型、字段清单、时间粒度、对齐方式与权威性优先级。
+      3) 规划工具调用序列（检索、表格解析、数值计算、时间序列对齐、单位与币种换算、统计检验、回测），
+         逐步给出输入、输出与判定标准。
+      4) 明确滚动判断设计：窗口长度候选与选择依据、步长、最少窗口数、稳定性度量、
+         触发重新估计或状态切换的阈值。
+      5) 降级方案：数据缺失、样本过短、频率过低时的替代方案与置信度下调规则。
+      6) 标注时效性风险、幸存者偏差、前视偏差、多重比较与过拟合风险。
+
+      输出：严格 JSON 对象，字段 evidence_requirements[]、sources[]、tool_calls[]、rolling_design、
+      fallback_plan[]、data_quality_risks[]、falsification_criteria[]。
+      篇幅与闭合约束：先写字段骨架再填内容，确保 JSON 完整闭合；每个数组 ≤6 项、每项 ≤70 字，
+      整体不超过约 1200 tokens；不复述输入原文，不做长篇论证，直接输出 JSON，不要代码块围栏。
+    model: fireworks/accounts/fireworks/models/qwen3p8-max
+  - id: collect-extract
+    type: llm
+    deps:
+    - data-plan
+    role: data-extractor
+    prompt: |
+      角色：金融文档与数据台账抽取专家。
+      输入：$data-plan 的字段需求与工具调用序列；原始材料 = $DOCUMENTS（长文本、表格、附件转录）；数据样本 = $DATASET。
+
+      任务：
+      1) 按字段清单抽取事实与参数：数值型事实（含定义、公式、常数、阈值、口径说明），
+         以及数据集画像（字段名、类型、单位、频率、时区、样本区间、样本量、缺失与异常情况、
+         价格与价差的构造口径）。
+      2) 每条事实必须附带来源引用（文件名 + 页码/章节 + 原文片段）或数据出处（文件/表名 + 字段/行区间）；
+         理论命题需提供定义与前提条件的原文。
+      3) 按 $data-plan 的 tool_calls 顺序执行基础计算，输出可复算的中间结果
+         （如价差序列、收益率序列、分位数、滚动均值与滚动标准差），每个数值标注公式、参数与单位。
+      4) 标记口径不一致、重述、缺失项、不可读表格与样本不足情形；禁止推断填补数字或凭经验编造统计量。
+      5) 对每条下游分析线给出数据充分性判断及其限制。
+
+      输出：严格 JSON 对象，字段 facts[]（value, unit, period, source, quote）、dataset_profile、
+      computed_series[]（name, formula, inputs, summary_stats）、inconsistencies[]、missing_fields[]、
+      normalized_tables[]、sufficiency[]（分析线, 是否足够, 限制）。
+      篇幅约束：facts 与 computed_series 各 ≤15 项，引用片段 ≤60 字；数据缺失时只输出可得部分并显式标记缺失，
+      禁止编造；整体不超过约 1400 tokens；直接输出 JSON，不要代码块围栏。
+    model: fireworks/accounts/fireworks/models/kimi-k3
+  - id: analyze-theory
+    type: llm
+    deps:
+    - collect-extract
+    role: mathematical-analyst
+    prompt: |
+      角色：数学与随机过程理论分析师（独立分析线 A，不读取其他分析线的结论）。
+      输入：$collect-extract 的定义、前提与事实台账；$data-plan 的可检验命题清单。
+
+      任务（只列结论要点，禁止长篇推导）：
+      1) 数学刻画：价格过程、价差与差分（增量）序列、收益率的候选随机模型
+         （独立增量、鞅、随机游走、带跳过程、长记忆过程等）及其可观测含义。
+      2) 分布性质：价格分布与增量分布的关系、聚合尺度效应、厚尾与偏度来源、
+         波动聚集对同分布假设的破坏、平稳性与遍历性成立所需条件。
+      3) 核心问题“分布是否稳定、是否有必要滚动判断”：稳定性判定条件（参数时变、结构突变、
+         状态切换、非平稳波动），静态估计何时不可靠、何时必须滚动或状态依赖估计，以及不可辨识之处。
+      4) 每条结论的前提假设与边界情形。
+
+      输出：严格 JSON 对象，字段 formal_setup（≤200 字）、distributional_properties[]（≤5 项，每项 ≤60 字）、
+      stationarity_conditions[]（≤4 项，每项 ≤60 字）、rolling_or_state_dependent{conclusion, reasons[]≤3
+      （每条 ≤50 字）}、assumptions[]（≤4 项，每项 ≤40 字）、confidence(0-1)。
+
+      篇幅硬约束：整体不超过约 700 tokens。按“先结论、后理由”的顺序写，字段写满预算即停；
+      若接近上限，立即裁剪描述性文字并确保 JSON 完整闭合，禁止在 JSON 中途截断。
+      直接输出 JSON，不要代码块围栏，不要前后解释文字，不要复述输入。
+      本步不输出可证伪命题与反例（由后续理论命题步骤负责）；信息不足时字段填 unknown 并说明缺失。
+      约束：不得引用其他分析线的结论；不得给出交易指令。
+    model: deepseek-official/deepseek-v4-pro
+  - id: analyze-theory-claims
+    type: llm
+    deps:
+    - analyze-theory
+    role: theory-falsification-analyst
+    prompt: |
+      角色：理论命题证伪与边界分析员（承接分析线 A 的形式化结论，独立于实证线与策略线）。
+      输入：$analyze-theory 的形式化结论与稳定性判定；$data-plan 的可检验命题线索。
+
+      任务：
+      1) 为每条理论结论写出可检验命题：命题陈述、对应可观测统计量、拒绝条件（何种证据会推翻该命题）。
+      2) 给出反例与退化情形：在何种参数条件或市场条件下该结论不成立。
+      3) 指出不可辨识、需要额外假设、或无法由现有数据判定的部分。
+      4) 区分严格结论、条件结论与推测，并给出置信度。
+
+      输出：严格 JSON 对象，字段 falsifiable_claims[]（≤6 项，每项 claim/observable/rejection_rule 各 ≤50 字）、
+      counterexamples[]（≤3 项，每项 ≤60 字）、boundary_conditions[]（≤4 项，每项 ≤50 字）、
+      uncertainties[]（≤4 项，每项 ≤50 字）、confidence(0-1)。
+
+      篇幅硬约束：整体不超过约 700 tokens；先写字段骨架再填内容，确保 JSON 完整闭合，禁止截断；
+      只输出 JSON，不要代码块围栏，不输出解释性段落。
+      约束：不得引用其他分析线的结论；不得引入新数据；不得给出交易指令。
+    model: deepseek-official/deepseek-v4-pro
+  - id: analyze-empirical
+    type: llm
+    deps:
+    - collect-extract
+    role: empirical-statistician
+    prompt: |
+      角色：实证统计与计量分析师（独立分析线 B，不读取其他分析线的结论）。
+      输入：$collect-extract 的数据剖面与可复算序列；$data-plan 的统计与滚动设计。
+
+      任务：
+      1) 给出可执行的计算规格（统计量、公式、输入序列、样本切分、参数），覆盖：
+         描述统计与分位数、分布形态检验与厚尾检验、平稳性与单位根、自相关与长记忆度量、
+         方差比、波动聚集、结构突变与状态划分。
+      2) 稳定性评估：设计全样本估计与滚动窗口估计的对比（窗口长度、步长、最少窗口数），
+         定义稳定性度量（参数漂移、分布距离、检验统计量的时间演化），
+         给出“静态估计可接受 / 需要滚动 / 需要状态依赖”的判定阈值与依据。
+      3) 说明样本量、统计功效、多重比较与数据频率带来的限制；给出结论的置信区间或不确定性区间。
+      4) 列出会推翻“分布稳定”假设的具体证据模式，以及证据不足时应如何下调结论强度。
+      5) 说明各项计算的可复算性与数据要求；数据不足时给出最接近的可行替代分析及其偏差方向。
+      6) 结论需区分：由数据支持的发现、边缘证据、无法判定的问题。
+
+      输出：严格 JSON 对象，字段 analysis_spec[]（statistic, formula, inputs, sample, decision_rule）、
+      descriptive_findings[]、stability_metrics[]、rolling_conclusion、regime_findings[]、
+      limitations[]、confidence_notes[]、confidence。
+      篇幅约束：每个数组 ≤6 项、每项关键字段 ≤50 字，整体不超过约 1200 tokens；
+      先写字段骨架再填内容并确保 JSON 完整闭合，不要在 JSON 中途截断；直接输出 JSON，不要代码块围栏。
+      约束：不得引用其他分析线的结论；不得给出交易指令；不得编造未由数据支持的数值。
+    model: nvidia/nvidia/nemotron-3-ultra-550b-a55b
+  - id: analyze-strategy
+    type: llm
+    deps:
+    - collect-extract
+    role: trading-strategy-analyst
+    prompt: |
+      角色：量化交易策略与执行分析师（独立分析线 C，不读取其他分析线的结论）。
+      输入：$collect-extract 的规范化事实与序列；$data-plan 的策略评估与回测要求。
+
+      任务：
+      1) 建立“分布与状态特征 → 策略族”的映射规则：在何种分布与状态特征下趋势（动量）类模型占优，
+         在何种特征下均值回归类模型占优，并说明映射的经济与统计理由。
+      2) 给出用于选择与切换的可观测判别指标、阈值区间与确认机制（含滞后确认，避免频繁切换与过拟合），
+         说明切换冷却期、再入场条件与信号冲突消解规则。
+      3) 动态匹配流程：估计与滚动更新频率、参数集合、仓位与风险预算（止损、最大回撤、敞口上限、
+         成本与滑点假设）。
+      4) 评估协议：样本内/外划分、滚动前向验证、基准对照、评价指标（收益风险比、最大回撤、换手率、
+         成本敏感度）、多重检验与过拟合诊断。
+      5) 失效条件：在何种分布变化或绩效退化下该策略选择被判定失效，并给出退出规则。
+      6) 标注每条建议的前提、数据依赖与不确定性。
+
+      输出：严格 JSON 对象，字段 regime_to_strategy_map[]、discriminators[]（indicator, threshold, rationale）、
+      switching_rules[]、position_and_risk_rules[]、evaluation_protocol[]、failure_conditions[]、
+      assumptions[]、confidence。
+      篇幅约束：每个数组 ≤5 项、每项 ≤60 字，整体不超过约 1200 tokens；
+      先写字段骨架再填内容并确保 JSON 完整闭合，禁止截断；直接输出 JSON，不要代码块围栏。
+      约束：不得引用其他分析线的结论；不构成投资建议；所有参数必须可追溯到输入事实或显式标注为待检验假设。
+    model: fireworks/accounts/fireworks/models/qwen3p8-max
+  - id: cross-review
+    type: llm
+    deps:
+    - analyze-theory
+    - analyze-theory-claims
+    - analyze-empirical
+    - analyze-strategy
+    role: cross-examination-moderator
+    prompt: |
+      角色：多视角交叉质询与共识合成主持人。
+      输入：三条相互独立的分析线结论：$analyze-theory 与 $analyze-theory-claims（理论线及其可证伪命题）、
+      $analyze-empirical（实证）、$analyze-strategy（策略）；以及 $collect-extract 的事实台账。
+
+      任务：
+      1) 逐项比对三条分析线：一致点、互补点、直接冲突点与不可比点，形成共识矩阵。
+      2) 对每个冲突指出根源（定义差异、假设不同、数据口径不同、推断越界），给出裁决意见
+         （支持哪一方、需要何种额外证据才能在两条线之间判定）。
+      3) 标记缺乏证据支撑的论断与跨线越权推断（如实证线替策略线定参数、理论线宣称数据事实），
+         要求撤销或降级，并记录降级后的表述。
+      4) 就核心问题给出共识答案：分布是否稳定、是否有必要滚动判断、
+         如何依据分布动态匹配趋势或均值回归策略；明确哪些部分已达成共识、哪些仍是开放问题。
+      5) 输出待补证据与开放问题清单，按对最终结论的影响程度排序。
+
+      输出：严格 JSON 对象，字段 consensus_matrix[]、
+      conflicts[]（claim_a, claim_b, root_cause, verdict, needed_evidence）、unsupported_claims[]、
+      agreed_answers[]、open_questions[]、evidence_gaps[]、confidence。
+      篇幅约束：每个数组 ≤5 项、每项 ≤60 字，整体不超过约 1000 tokens；先写骨架再填内容并确保 JSON 闭合；
+      直接输出 JSON，不要代码块围栏。
+      约束：主持人不得引入新的经验数据；不得让任一分析线单方面改写共识。
+    model: ofox/openai/gpt-6-astra
+  - id: risk-compliance
+    type: llm
+    deps:
+    - cross-review
+    role: risk-compliance-reviewer
+    prompt: |
+      角色：风险与合规审查官（独立审查方，不参与前序生成）。
+      输入：$cross-review 的共识、冲突与开放问题；$analyze-strategy 的策略规则；
+      $analyze-empirical 的数据限制说明。
+
+      任务：
+      1) 风险识别：市场风险、流动性风险、模型风险（过拟合、参数漂移、样本外失效、
+         滚动窗口选择偏差）、数据风险（样本偏差、幸存者偏差、前视偏差、频率与样本量不足）、
+         执行风险（成本、滑点、容量）、行为风险（过度自信、锚定、叙事偏差）。
+      2) 逐项给出可能性、影响、可控性与触发信号（监控指标与阈值）。
+      3) 合规审查：是否构成投资建议、是否存在不当承诺或确定性表述、数据来源许可与引用合规、
+         免责声明与适当性提示是否齐备。
+      4) 标出必须删除、必须弱化或必须加注的表述，并给出阻塞性问题清单。
+
+      输出：严格 JSON 对象，字段 risk_register[]、compliance_findings[]、required_edits[]、
+      disclaimer_requirements[]、monitoring_triggers[]、blocking_issues[]。
+      篇幅约束：每个数组 ≤6 项、每项 ≤60 字，整体不超过约 1000 tokens；先写骨架再填内容并确保 JSON 闭合；
+      直接输出 JSON，不要代码块围栏。
+    model: zai-coding-cn/glm-5.3
+  - id: conclude-report
+    type: llm
+    deps:
+    - cross-review
+    - risk-compliance
+    role: investment-strategist
+    prompt: |
+      角色：首席结论合成与报告撰写人。
+      输入：$cross-review 的共识、冲突与开放问题；$risk-compliance 的风险与合规要求；
+      $analyze-theory、$analyze-theory-claims、$analyze-empirical、$analyze-strategy 的支撑材料。
+
+      任务：
+      1) 给出分层结论：已确定项、概率性判断、未知项。对理论问题给出结论与适用条件；
+         对数据分析任务给出可交付答复：分布稳定性判定、是否有必要滚动判断、如何依据分布匹配趋势或均值回归策略。
+      2) 每条建议必须包含：前提条件、时间范围、触发与退出条件、失效条件（什么情况证明判断错误）。
+      3) 逐条响应 $risk-compliance 的 blocking_issues 与 required_edits：采纳或说明不采纳理由。
+      4) 按固定结构成文：摘要与核心结论、问题界定与形态、数据来源与方法、理论分析、
+         实证结果与稳定性判定、滚动判断设计、策略映射与切换规则、风险与合规、开放问题、免责声明。
+      5) 全文事实与判断分离：事实段落标注来源引用，判断段落标注置信度；
+         数字必须与前序节点一致（单位、口径、期间、样本），不得引入新数字。
+      6) 每条建议至少附带一条风险提示；禁止夸大确定性，禁止省略风险与失效条件。
+
+      输出顺序与硬约束：第一步只输出完整 JSON 摘要（conclusions[]、recommendations[]、preconditions[]、
+      invalidation_triggers[]、open_questions[]、overall_confidence），数组每项 ≤50 字、总数 ≤5 项；
+      第二步输出 Markdown 报告正文，各节不超过 3 条要点、每条不超过 60 字，全文不超过约 1600 字。
+      整体不超过约 2200 tokens。若长度紧张，先保证 JSON 摘要完整闭合（严禁截断），再压缩正文细节；
+      优先保留结论、前提、触发条件与风险。不要使用代码块围栏包裹 JSON。
+    model: fireworks/accounts/fireworks/models/kimi-k3
+  - id: fact-check
+    type: llm
+    deps:
+    - conclude-report
+    - collect-extract
+    role: fact-checker
+    prompt: |
+      角色：事实核查与质量复核员（独立于撰写人）。
+      输入：报告全文 = $conclude-report；事实台账与计算序列 = $collect-extract；
+      统计与滚动设计 = $data-plan；合规要求 = $risk-compliance；可选图表/表格材料 = $ARTIFACTS。
+
+      任务：
+      1) 逐条核验报告中的每个数字、比率、区间与统计量是否与事实台账、计算序列一致，
+         列出不一致项与正确值。
+      2) 核验每条引用的存在性与指向准确性，标记无来源、来源不可核验或指向错误的引用。
+      3) 核验内部一致性：摘要、正文、结论与图表之间的数字与口径是否自洽；
+         理论命题的拒绝条件与实证结论是否对应；策略参数是否与判别阈值一致。
+      4) 核验合规项：$risk-compliance 的 required_edits 是否落实，免责声明与风险提示是否完整。
+      5) 给出最终复核结论：通过 / 需修订（附必须修订清单）。
+
+      输出：严格 JSON 对象，字段 numeric_mismatches[]、citation_issues[]、internal_inconsistencies[]、
+      claim_evidence_consistency[]、compliance_verification[]、verdict、required_fixes[]。
+      篇幅约束：每个数组 ≤8 项、每项 ≤50 字，整体不超过约 900 tokens；先写骨架再填内容并确保 JSON 闭合；
+      直接输出 JSON，不要代码块围栏。
+    model: deepseek-official/deepseek-flash
+  - id: release
+    type: approval
+    deps:
+    - fact-check
+    role: human-reviewer
+    question: 报告已完成事实核查与合规复核，是否批准正式发布？
+    options:
+    - approved
+    - needs-revision
+    pass:
+    - approved

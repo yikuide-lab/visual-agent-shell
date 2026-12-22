@@ -1,0 +1,102 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: resource-use-demo
+  title: 资源使用示例（本地工具 + 远端 MCP + 子工作流）
+  description: |
+    演示「近程/远程 × 工具/MCP/Agent/另一工作流」的运行时轨道（use 步骤）
+    与声明式授权（spec.grants）如何配合。
+
+    跑之前需要在「设置 → 资源授权（全局）」或「项目 → 资源授权」里授予下列
+    URI —— spec.grants 只是**声明需要什么**，它不会自己拿到权限
+    （spec.grants 是需求声明，不是授权请求）。
+  labels:
+    vas-demo: resource-use
+
+# —— 声明式轨道：声明这个工作流需要哪些资源 ——
+# 未授权时跑前 preflight 直接报 grant_missing 阻断启动（onMissing: skip 可降级为告警）。
+spec:
+  grants:
+    - resource: "tool://local/kb.search"
+      reason: 查项目知识库，拿背景事实
+      ops: [search]
+    - resource: "mcp://peer-a/postgres"
+      reason: 从远端只读库取事实数据
+      distance: remote
+      trust: signed          # 远端资源要求验签
+      maxCalls: 20
+      onMissing: skip        # peer 离线时跳过该步而不是整条工作流失败
+    - resource: "workflow://local/summarize"
+      reason: 把取到的事实交给另一个工作流汇总
+      onMissing: deny        # 汇总是主产出，缺了就该阻断
+
+  steps:
+    # —— 运行时轨道：use 步骤，action=discover 先看有什么 ——
+    - id: survey
+      type: use
+      resource: "mcp://peer-a"
+      action: discover
+      with:
+        selector:
+          kinds: [mcp]
+          authorities: [peer-a]
+          text: postgres
+    # —— use + invoke：调用远端 MCP 的一个操作 ——
+    - id: facts
+      type: use
+      resource: "mcp://peer-a/postgres"
+      action: invoke
+      with:
+        operation: query
+        args:
+          sql: "select region, revenue from quarterly order by revenue desc limit 5"
+      timeout: 30
+      on_failure: skip        # 远端挂了跳过，后续步骤照跑
+      deps: [survey]
+
+    # —— use：进程内工具（近程） ——
+    - id: background
+      type: use
+      resource: "tool://local/kb.search"
+      action: invoke
+      with:
+        operation: search
+        args:
+          q: 营收口径与区域划分
+      deps: [survey]
+
+    # —— 普通脚本步：把两路结果汇到一起 ——
+    # 跨步引用语法见 resources/workflow-engine/engine/prompt-subst.js
+    # （花括号形式或美元号紧跟步骤 id；此处不写样例，避免被模板占位符扫描误判）。
+    # 上游步骤的输出落在 stepOutputs 里，**不是**文件，所以这里直接读变量而不是 cat 文件。
+    - id: merge
+      type: script
+      deps: [facts, background]
+      run: |
+        mkdir -p .vca/out
+        {
+          echo "background:"; printf '%s\n' "$background.output"
+          echo "facts:"; printf '%s\n' "$facts.output"
+        } > .vca/out/merged.txt
+        cat .vca/out/merged.txt
+
+    # —— use：另一个工作流（近程子工作流） ——
+    - id: summarize
+      type: use
+      resource: "workflow://local/summarize"
+      action: invoke
+      with:
+        prompt: |
+          把下面的事实汇总成三句话中文摘要，不要编造数字：
+
+          {{ background.output }}
+          {{ facts.output }}
+      deps: [merge]
+
+    - id: done
+      type: script
+      deps: [summarize]
+      run: |
+        mkdir -p .vca/out
+        printf '%s\n' "$summarize.output" > .vca/out/summary.txt
+        echo "written: .vca/out/summary.txt"

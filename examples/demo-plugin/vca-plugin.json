@@ -1,0 +1,24 @@
+{
+  "name": "demo-plugin",
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "description": "Minimal VAS static plugin: one skill, no MCP, no commands. Host does not execute package JS.",
+  "author": "visual-agent-shell",
+  "skills": ["skills/hello"],
+  "mcpServers": {},
+  "commands": [
+    {
+      "title": "Hello prompt",
+      "name": "demo-hello",
+      "action": "prompt",
+      "submit": false,
+      "args": ["请用 demo-plugin 的 hello skill 打个招呼。"]
+    },
+    {
+      "title": "Open settings",
+      "name": "demo-settings",
+      "action": "shell-ui",
+      "args": ["settings"]
+    }
+  ]
+}

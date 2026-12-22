@@ -1,0 +1,56 @@
+{
+  "id": "software-dev",
+  "title": "软件开发",
+  "description": "示例业务领域（契约样例）：编码、评审、分析与发布说明。能力 id 采用 domainSlug.capability 形式以保证跨目录全局唯一（§2.2）；跨领域通用能力用裸名并归 general 领域。",
+  "capabilities": [
+    {
+      "id": "software-dev.coding",
+      "title": "编码",
+      "description": "编写、修改源代码。",
+      "common": true,
+      "classHints": {
+        "easy": "realtime",
+        "standard": "balanced",
+        "hard": "deliberative"
+      },
+      "tags": ["code", "edit"]
+    },
+    {
+      "id": "software-dev.review",
+      "title": "代码评审",
+      "description": "审查 diff / PR，给出问题与改进建议。",
+      "common": true,
+      "classHints": {
+        "easy": "realtime",
+        "standard": "balanced",
+        "hard": "deliberative"
+      },
+      "tags": ["review"]
+    },
+    {
+      "id": "software-dev.analysis",
+      "title": "代码分析",
+      "description": "静态分析、调用链与依赖分析。",
+      "common": true,
+      "classHints": {
+        "easy": "realtime",
+        "standard": "balanced",
+        "hard": "deliberative"
+      },
+      "tags": ["analysis"]
+    },
+    {
+      "id": "software-dev.release-notes",
+      "title": "发布说明",
+      "description": "根据变更集生成发布说明（领域自定义能力，common=false）。",
+      "common": false,
+      "classHints": {
+        "standard": "balanced",
+        "hard": "deliberative"
+      },
+      "tags": ["docs"]
+    }
+  ],
+  "version": 1,
+  "updatedAt": "2026-10-11T00:00:00.000Z"
+}

@@ -1,0 +1,51 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: self-feedback-supervisor
+  title: Self-feedback with Supervisor
+  description: >
+    从任务起步的可自反馈工作流：规划 → 执行 → 反思；settle 后由独立监督者
+    子工作流（ref: supervisor-decide）决定是否改 pending 图。默认全自动闭环
+   （requireApproval: false）；需要人工门禁时在设计器打开「改图前需人工审批」。
+  labels:
+    vas-supervisor: "on"
+spec:
+  supervisor:
+    enabled: true
+    capability: analysis
+    ref: supervisor-decide
+    requireApproval: false
+  max_concurrency: 4
+  steps:
+    - id: plan
+      type: llm
+      capability: analysis
+      role: planner
+      prompt: |
+        Plan a short executable workflow for the problem below.
+        List concrete steps and risks.
+        Problem: {{problem}}
+
+    - id: execute
+      type: task
+      capability: coding
+      deps: [plan]
+      role: executor
+
+    - id: reflect
+      type: llm
+      capability: analysis
+      deps: [execute]
+      role: reflector
+      prompt: |
+        Reflect on upstream plan and execution outputs.
+        Suggest whether more pending work is needed (supervisor may patch).
+        Problem: {{problem}}
+
+    - id: summarize
+      type: llm
+      capability: writing
+      deps: [reflect]
+      role: writer
+      prompt: |
+        Merge plan, execution, and reflection into one markdown report.

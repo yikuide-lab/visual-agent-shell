@@ -1,0 +1,135 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: stock-trading-signal-review-approval-gate
+  title: Stock Signal Review Gate (multi-LLM)
+  description: |
+    A-share intraday signal quality gate for stock_trader_client via local OpenAI API. Model id equals metadata.name. Chat messages map to run param PROMPT (DecisionSnapshot). Flow: parallel specialist LLMs, then discuss/merge, then decide with pure accept/reject JSON. No human approval. Bind different models per step.role in workflow Settings providers.
+spec:
+  steps:
+  - id: review-technical
+    type: llm
+    prompt: |
+      你是 A 股盘中「技术/量价」专项评审（AI盯盘）。
+      只基于下列评估说明与 DecisionSnapshot，禁止臆造价格、指标或盘面事实；缺失字段必须忽略。
+
+      专项重点：
+      - 触发截面量价配合；仅当 post_trigger_use_for_decision=true 时可用触后短窗站稳
+      - 禁止用事后长滞后涨跌（hindsight）否决或放行
+      - 触发位置（低位突破 vs 高位追涨）、形态/风格风险、evidence_card 量价相关项
+      - invalid_data / missing_fields：不得据此硬否决
+
+      输出中文 markdown：
+      - verdict: support / neutral / oppose
+      - confidence: high / medium / low
+      - 证据要点（3–6 条）
+      - 会改变观点的关键字段
+      - 明确标注未知项
+      本步不要输出最终闸门 JSON。
+
+      =====
+      $PROMPT
+    model: deepseek-official/deepseek-flash
+    role: market-analyst
+    timeout: 90
+  - id: review-sector
+    type: llm
+    prompt: |
+      你是 A 股盘中「板块协同/可交易性」专项评审（AI盯盘）。
+      只基于下列评估说明与 DecisionSnapshot，禁止臆造；缺失维度不得推断好坏。
+
+      专项重点：
+      - 共振真伪：top_resonance.authentic + strength_score，勿单看 rising_ratio
+      - resonance_scope=same_plate 才可谈板块协同；pool_fallback/unavailable 时不得用 no_sector_synergy 或伪共振作为否决理由
+      - 可交易性：tradable_label / under_band / over_band——over_band 不得 accept 追高
+      - score_available=false 时不得以评分否决；score_exempt_upper 须按高分强势票审量价协同
+
+      输出中文 markdown：
+      - verdict: support / neutral / oppose
+      - confidence: high / medium / low
+      - 证据要点（3–6 条）
+      - 会改变观点的关键字段
+      - 明确标注未知项
+      本步不要输出最终闸门 JSON。
+
+      =====
+      $PROMPT
+    model: zai-coding-cn/glm-5.3
+    role: market-analyst
+    timeout: 90
+  - id: review-risk
+    type: llm
+    prompt: |
+      你是 A 股盘中「风控/弱市/仓位软约束」专项评审（AI盯盘）。
+      只基于下列评估说明与 DecisionSnapshot，禁止臆造。
+
+      专项重点：
+      - market_regime.ai_enforce_block 与 risk_zone/allow_new_entry（缺失按 true 保守）
+      - 弱市 soft/hard 口径；不得用「评估时点才变 BLOCK」覆盖触发截面
+      - combined_risk_score / asia_hsi_divergence / timing_window_urgency
+      - holdings：target_already_held、深套处置优先于新开仓讨论
+      - 禁止仅因槽位已满或不在择时窗口而否决（那是硬过滤闸门职责）
+      - risk_flags 优先受控词：chase_high、fake_resonance、weak_market、evidence_insufficient、nearby_day_high、block_soft、window_closed 等
+
+      输出中文 markdown：
+      - verdict: approve / reduce_confidence / reject
+      - risk rating: critical / high / medium / low
+      - 硬否决条件（若有）
+      - 证据要点与未知项
+      本步不要输出最终闸门 JSON。
+
+      =====
+      $PROMPT
+    model: kimi-coding/k3
+    role: risk-manager
+    timeout: 90
+  - id: discuss
+    type: llm
+    deps:
+    - review-technical
+    - review-sector
+    - review-risk
+    prompt: |
+      你是合议主持人。上游已注入三路专项评审（technical / sector / risk）的完整输出。
+      结合下列原始评估材料，做多视角合议（不是简单投票算术平均）。
+
+      合议要求：
+      1. 共识：三路一致支持或一致反对的点
+      2. 分歧：何处冲突、哪一路证据更贴近触发截面规则
+      3. 规则优先：ai_enforce_block、over_band、事后 hindsight 禁用、缺失字段忽略等硬规则优先于口吻强弱
+      4. 给出合议倾向：lean_accept / lean_reject，以及建议 confidence 区间与候选 risk_flags
+      5. 一句话中文理由草稿（不超过 50 个汉字，供下游 decide 压缩）
+
+      输出中文 markdown 合议备忘录即可。禁止输出最终闸门 JSON。
+
+      =====
+      原始评估材料：
+      $PROMPT
+    model: deepseek-official/deepseek-flash
+    role: summary-editor
+    timeout: 90
+  - id: decide
+    type: llm
+    deps:
+    - discuss
+    prompt: |
+      根据上游 discuss 合议备忘录与下列原始评估材料，给出最终自动闸门裁决。
+      你是最后一道程序可读出口：交易客户端只会解析本步全文为 JSON。
+
+      输出契约（必须逐字遵守，违反即无效）：
+      1. 整个回答只能是一个 JSON 对象：第一个字符是左花括号，最后一个字符是右花括号；
+      2. 禁止 markdown 代码块、禁止 JSON 前后任何文字；思考过程不要写入回答；
+      3. 字段与顺序固定，decision 必须是第一个字段，且仅含 decision、confidence、risk_flags、reason；
+      4. decision 只能是英文小写 accept 或 reject；
+      5. confidence 为 0~1 小数；risk_flags 可为空数组；reason 不超过 50 个汉字；
+      6. risk_flags 尽量用受控词：chase_high、fake_resonance、post_trigger_fade、volume_divergence、weak_market、invalid_data、extended_rally、gap_fade、evidence_insufficient、weak_volume、score_unavailable、plates_unavailable、pool_fallback、nearby_day_high、weak_breadth、window_closed、block_soft；仅 same_plate 且同伴弱时可用 no_sector_synergy。
+
+      正确示例（整段回答仅此一行）：
+      {"decision":"reject","confidence":0.8,"risk_flags":["chase_high"],"reason":"触发截面量价背离且板块协同不足"}
+
+      =====
+      原始评估材料：
+      $PROMPT
+    model: kimi-coding/k3
+    role: risk-control
+    timeout: 60

@@ -1,0 +1,9 @@
+{
+  "name": "free-model-seeker",
+  "version": "1.0.0",
+  "description": "免费模型搜索说明技能（静态包）：扫描口径与 priceTier=free 维护约定。业务逻辑在壳内模块，本包不执行 JS。",
+  "author": "visual-agent-shell",
+  "skills": ["skills/free-model-seeker"],
+  "mcpServers": {},
+  "commands": []
+}

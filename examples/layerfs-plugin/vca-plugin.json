@@ -1,0 +1,35 @@
+{
+  "name": "layerfs",
+  "schemaVersion": 1,
+  "version": "0.1.0",
+  "description": "Static guidance for LayerFS-backed sessions: check status, branches and commits, commit Workspace state, and stay honest about the non-durable Store. Contains no executable payload.",
+  "author": "visual-agent-shell",
+  "skills": ["skills/layerfs"],
+  "mcpServers": {},
+  "commands": [
+    {
+      "title": "LayerFS 状态",
+      "name": "layerfs-status",
+      "action": "prompt",
+      "submit": false,
+      "args": [
+        "请检查当前会话的 LayerFS 工作区状态：运行 layerfs query layerstacks 与 layerfs query branches（或调用已配置的 layerfs_status MCP），并说明本会话是否确实运行在 LayerFS 后端、挂载路径与当前分支是什么。若本机未安装 LayerFS，请明确说明并指向 设置 → 工作区。"
+      ]
+    },
+    {
+      "title": "提交 LayerFS 工作区",
+      "name": "layerfs-commit",
+      "action": "prompt",
+      "submit": false,
+      "args": [
+        "请把当前 LayerFS Workspace 的状态提交到它的分支：确认没有仍在运行的 workspace exec 后执行 layerfs workspace commit <workspace-id>，报告提交结果，并说明如何用 layerfs layerstack add <branch-id> 发布为新的不可变 Layer。不要丢弃未提交状态。"
+      ]
+    },
+    {
+      "title": "LayerFS 设置",
+      "name": "layerfs-settings",
+      "action": "shell-ui",
+      "args": ["settings"]
+    }
+  ]
+}

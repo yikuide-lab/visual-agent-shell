@@ -1,0 +1,7 @@
+{
+  "name": "workflow-engine",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "VAS embedded workflow-wise/v1 engine (see README.md)"
+}

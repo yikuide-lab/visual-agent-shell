@@ -1,0 +1,197 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: multi-llm-document-review
+  title: Multi-LLM Document Review, Revision & Verification
+  description: |-
+    Review a document through several LLM reviewers, each covering a different perspective (structure/logic, facts/citations, language/terminology). A synthesizer arbitrates and deduplicates the findings into one prioritized report, an editor revises the document, two independent verifiers check both fix-coverage and regressions, and a human approves the result.
+spec:
+  steps:
+  - id: review-structure
+    type: llm
+    prompt: |
+      You are the STRUCTURE & LOGIC reviewer. Look only through this lens:
+      argument flow, section ordering, logical gaps, unsupported leaps,
+      redundancy, missing conclusions, contradiction between sections.
+
+      Document under review:
+      ---
+      $DOCUMENT
+      ---
+      Target audience: $AUDIENCE
+
+      Return findings as a numbered list. Each finding must contain:
+      - location (section, heading or quoted phrase)
+      - severity (blocker / major / minor)
+      - problem
+      - concrete suggested fix
+      Do not comment on wording or factual accuracy; other reviewers cover that.
+    model: deepseek-official/deepseek-v4-pro
+    role: structure-reviewer
+  - id: review-facts
+    type: llm
+    prompt: |
+      You are the FACTS & EVIDENCE reviewer. Look only through this lens:
+      factual accuracy, numbers and units, dates, citations and sources,
+      internal consistency of data, unverifiable or overstated claims,
+      missing evidence where a claim is strong.
+
+      Document under review:
+      ---
+      $DOCUMENT
+      ---
+      Applicable standards/context: $STANDARDS
+
+      Return findings as a numbered list. Each finding must contain:
+      - location (section, heading or quoted phrase)
+      - severity (blocker / major / minor)
+      - what is wrong or unsupported and why
+      - suggested correction or the evidence needed
+      State explicitly when a claim cannot be verified from the document alone.
+    model: kimi-coding/k3-256k
+    role: fact-reviewer
+  - id: review-language
+    type: llm
+    prompt: |
+      You are the LANGUAGE & READABILITY reviewer. Look only through this lens:
+      clarity, tone, terminology consistency, jargon level, sentence length,
+      grammar and typos, ambiguity, audience fit, formatting conventions.
+
+      Document under review:
+      ---
+      $DOCUMENT
+      ---
+      Target audience: $AUDIENCE
+
+      Return findings as a numbered list. Each finding must contain:
+      - location (section, heading or quoted phrase)
+      - severity (blocker / major / minor)
+      - the problematic text
+      - a rewritten version you would accept
+      Do not raise factual or structural issues; other reviewers cover those.
+    model: zai-coding-cn/glm-5.3
+    role: language-reviewer
+  - id: synthesize
+    type: llm
+    deps:
+    - review-structure
+    - review-facts
+    - review-language
+    prompt: |
+      You are the REVIEW SYNTHESIZER. You receive findings produced through
+      three independent lenses. Their disagreements are information, not noise.
+
+      Structure/logic findings:
+      $review-structure.output
+
+      Facts/evidence findings:
+      $review-facts.output
+
+      Language/readability findings:
+      $review-language.output
+
+      Produce a single authoritative review report:
+      1. Merge duplicates and near-duplicates across lenses into one item,
+         crediting every lens that raised it.
+      2. Where two lenses conflict, state both positions and pick a resolution
+         with a one-line justification.
+      3. Classify each merged item as blocker / major / minor and mark whether
+         it requires a document change or is optional polish.
+      4. Give a prioritized fix list an editor can execute top-to-bottom, with
+         target location and the exact required outcome for each item.
+      5. Add a short "coverage note": what none of the three lenses examined,
+         so the reader knows the remaining blind spots.
+      Be concise and concrete. No vague advice.
+    model: deepseek-official/deepseek-v4-pro
+    role: synthesizer
+  - id: revise
+    type: task
+    deps:
+    - synthesize
+    inputs:
+      document: $DOCUMENT
+      review_report: $synthesize.output
+    outputs:
+    - revised_document
+    - change_log
+    acceptance:
+    - Every blocker and major item in the review report is addressed or explicitly rejected with a reason
+    - The change log maps each merged review item to the location and nature of the edit
+    - No unrelated rewriting or silent restructuring beyond what the report requires
+    role: editor
+  - id: verify-fixes
+    type: llm
+    deps:
+    - revise
+    prompt: |
+      You are the FIX-COVERAGE verifier. Your only question: did the revision
+      actually resolve what the review demanded?
+
+      Original document:
+      ---
+      $DOCUMENT
+      ---
+
+      Merged review report:
+      $synthesize.output
+
+      Revised document:
+      ---
+      $revise.revised_document
+      ---
+
+      Editor change log:
+      $revise.change_log
+
+      For every blocker and major item in the report, output one line:
+      - item id | resolved / partially resolved / not resolved | evidence
+        (quote the revised text that proves it) | if not resolved, what is
+        still missing.
+      Then list any item the report demanded that the change log never mentions.
+      Do not judge style. Do not propose new improvements.
+    model: kimi-coding/k3-256k
+    role: fix-verifier
+  - id: verify-integrity
+    type: llm
+    deps:
+    - revise
+    prompt: |
+      You are the REGRESSION verifier. Assume the revision is guilty until
+      proven innocent: find what the editing broke, not what it fixed.
+
+      Original document:
+      ---
+      $DOCUMENT
+      ---
+
+      Revised document:
+      ---
+      $revise.revised_document
+      ---
+
+      Check specifically:
+      - newly introduced factual errors, changed numbers, dates or citations
+      - claims deleted or softened without justification
+      - contradictions created between sections
+      - terminology or tone drift relative to the untouched parts
+      - structure or headings altered beyond the review report's scope
+
+      Report each regression with location, original text, revised text and
+      severity. If you find none in a category, say so explicitly.
+    model: zai-coding-cn/glm-5.3-flash
+    role: integrity-verifier
+  - id: approve
+    type: approval
+    deps:
+    - verify-fixes
+    - verify-integrity
+    question: |
+      Fix coverage: $verify-fixes.output
+      Regression check: $verify-integrity.output
+      Approve $revise.revised_document as final?
+    options:
+    - approved
+    - rework
+    - rejected
+    pass:
+    - approved

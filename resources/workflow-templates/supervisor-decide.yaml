@@ -1,0 +1,36 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: supervisor-decide
+  title: Supervisor Decide Patch
+  description: >
+    独立监督者子工作流：根据刚 settle 的步骤与当前拓扑，决定是否对 pending
+    步骤发出改图 patch。输出写入 shared.supervisor_patch。
+spec:
+  max_concurrency: 1
+  steps:
+    - id: decide
+      type: llm
+      capability: analysis
+      role: supervisor
+      prompt: |
+        You are a workflow supervisor. Decide whether to patch ONLY pending steps.
+        Reply with a single JSON object and nothing else (no markdown).
+
+        Schema:
+        {"noop":true}
+        or
+        {"rationale":"short reason","add":[{"id":"...","type":"llm|task|script|approval","deps":["..."],"prompt":"...","capability":"analysis"}],"rewrite":[{"id":"...","prompt":"..."}],"remove":["pending-step-id"]}
+
+        Rules:
+        - Never remove/rewrite non-pending steps.
+        - Prefer noop unless failure, missing coverage, or clear optimization.
+        - Keep ids [a-z0-9-]+; no cycles.
+
+        Settled step: {{settledStepId}}
+        Outcome: {{outcome}}
+        Error: {{settleError}}
+        Problem: {{problem}}
+
+        Current topology JSON:
+        {{topologyJson}}

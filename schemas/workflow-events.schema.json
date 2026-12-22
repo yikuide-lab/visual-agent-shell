@@ -1,0 +1,2034 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visual-agent-shell.local/schemas/workflow-events.schema.json",
+  "title": "VAS workflow kernel event contract (workflow-events/v1)",
+  "description": "Machine-generated from resources/workflow-events.mjs (single source of truth) by scripts/gen-workflow-events.mjs. Covers the workflow kernel's ACP agent/event notifications and the transcript JSONL records (runs/<runId>.transcript.jsonl). Top-level validates either family: agent events carry no ts, transcript events always do. Rebuild: npm run gen:workflow-events; drift check: npm run check:workflow-events.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/agentEvent"
+    },
+    {
+      "$ref": "#/$defs/transcriptEvent"
+    }
+  ],
+  "$defs": {
+    "WorkflowRunStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "awaiting_gate",
+        "awaiting_input"
+      ]
+    },
+    "WorkflowStepStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "skipped",
+        "superseded",
+        "cancelled"
+      ]
+    },
+    "WorkflowStepInfo": {
+      "type": "object",
+      "description": "拓扑/状态快照里的步骤条目（stepsSnapshot）",
+      "required": [
+        "id",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/WorkflowStepStatus"
+        },
+        "title": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "deps": {
+          "description": "拓扑依赖（鸟瞰 / 动态改图用；缺省 = 未知）",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "role": {
+          "description": "YAML role（拓扑节点展示）",
+          "type": "string"
+        },
+        "capability": {
+          "type": "string"
+        },
+        "model": {
+          "description": "YAML 钉死 model",
+          "type": "string"
+        },
+        "modelRoute": {
+          "description": "运行时解析出的物理路由 provider/model",
+          "type": "string"
+        },
+        "unifyOutput": {
+          "description": "本步正文已收成单一叙述，交付报告不再附模型路由",
+          "type": "boolean"
+        },
+        "ref": {
+          "description": "子工作流引用（type=sub_workflow）",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "WorkflowGateRequest": {
+      "type": "object",
+      "description": "approval / 监督者改图 / 预算门 / collab join 的统一门禁请求",
+      "required": [
+        "id",
+        "runId",
+        "stepId",
+        "question",
+        "options"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "stepId": {
+          "description": "approval 步骤 id；合成门为 __supervisor_patch__ / __budget__",
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "token": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "门禁类别（collab_join / budget）；缺省 = approval",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "WorkflowPatchDiff": {
+      "type": "object",
+      "description": "监督者 patch 明细；缺省时 UI 用前后 step id 推断增删",
+      "required": [
+        "add",
+        "remove",
+        "rewrite"
+      ],
+      "properties": {
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rewrite": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "supersede": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "BudgetUsage": {
+      "type": "object",
+      "description": "run 级预算用量（4.3；本地估算，不作计费依据）",
+      "required": [
+        "tokens",
+        "cost"
+      ],
+      "properties": {
+        "tokens": {
+          "description": "prompt/产出的本地估算 token 累计",
+          "type": "number"
+        },
+        "cost": {
+          "description": "settle 结果上报的 cost 累计",
+          "type": "number"
+        }
+      },
+      "additionalProperties": true
+    },
+    "BudgetOver": {
+      "type": "object",
+      "description": "单个触顶维度（4.3）",
+      "required": [
+        "kind",
+        "used",
+        "limit"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tokens",
+            "cost"
+          ]
+        },
+        "used": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.notify": {
+      "type": "object",
+      "description": "通用通知（各内核共用；工作流内核用于监督者/预算等告警）",
+      "required": [
+        "type",
+        "level",
+        "message"
+      ],
+      "properties": {
+        "type": {
+          "const": "notify"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "code": {
+          "description": "结构化错误/提示码（如 no_route），供渲染端展示对应操作按钮",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.run.started": {
+      "type": "object",
+      "description": "Run 启动（含初始拓扑）",
+      "required": [
+        "type",
+        "runId"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.run.started"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "workflowName": {
+          "type": "string"
+        },
+        "maxConcurrency": {
+          "type": "number"
+        },
+        "topology": {
+          "description": "启动时完整拓扑（含 deps），供鸟瞰图",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowStepInfo"
+          }
+        },
+        "dynamicMode": {
+          "description": "启动时动态模式快照；设计器中途改 YAML 不影响已启动 Run",
+          "type": "string",
+          "enum": [
+            "conventional",
+            "seedless"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.run.updated": {
+      "type": "object",
+      "description": "Run 状态/步骤快照刷新",
+      "required": [
+        "type",
+        "runId",
+        "status"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.run.updated"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/WorkflowRunStatus"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowStepInfo"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.run.completed": {
+      "type": "object",
+      "required": [
+        "type",
+        "runId",
+        "status"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.run.completed"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/WorkflowRunStatus"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.run.failed": {
+      "type": "object",
+      "required": [
+        "type",
+        "runId",
+        "error"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.run.failed"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.spec.patched": {
+      "type": "object",
+      "description": "监督者/宿主活图改图已应用",
+      "required": [
+        "type",
+        "runId",
+        "steps"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.spec.patched"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowStepInfo"
+          }
+        },
+        "diff": {
+          "$ref": "#/$defs/WorkflowPatchDiff"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.step.dispatched": {
+      "type": "object",
+      "required": [
+        "type",
+        "runId",
+        "stepId",
+        "dispatchId"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.step.dispatched"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "stepId": {
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "stepType": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.step.settled": {
+      "type": "object",
+      "required": [
+        "type",
+        "runId",
+        "stepId",
+        "dispatchId",
+        "status"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.step.settled"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "stepId": {
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/WorkflowStepStatus"
+        },
+        "output": {},
+        "error": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.step.blocked": {
+      "type": "object",
+      "description": "step.check hook 在派发前拒绝该步骤（步骤判失败，下游跳过）",
+      "required": [
+        "type",
+        "runId",
+        "stepId"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.step.blocked"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "stepId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.shared.updated": {
+      "type": "object",
+      "description": "Shared Vision 黑板快照",
+      "required": [
+        "type",
+        "runId",
+        "shared"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.shared.updated"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "shared": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.gate.requested": {
+      "type": "object",
+      "required": [
+        "type",
+        "request"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.gate.requested"
+        },
+        "request": {
+          "$ref": "#/$defs/WorkflowGateRequest"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.gate.resolved": {
+      "type": "object",
+      "required": [
+        "type",
+        "gateId",
+        "decision"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.gate.resolved"
+        },
+        "gateId": {
+          "type": "string"
+        },
+        "decision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "description": "gate.resolve hook 自动决议时标记来源",
+          "type": "string",
+          "enum": [
+            "hook"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.capabilities": {
+      "type": "object",
+      "required": [
+        "type",
+        "stepTypes"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.capabilities"
+        },
+        "stepTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent.workflow.collab.peer.bound": {
+      "type": "object",
+      "description": "collab_peer 步骤完成 peer 绑定（闭槽立即 / 开槽 join gate 放行后）",
+      "required": [
+        "type",
+        "runId",
+        "stepId",
+        "loopId",
+        "slot",
+        "jid",
+        "kind",
+        "grant"
+      ],
+      "properties": {
+        "type": {
+          "const": "workflow.collab.peer.bound"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "stepId": {
+          "type": "string"
+        },
+        "loopId": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "grant": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.run.start": {
+      "type": "object",
+      "description": "Run 启动（含 lineage 与参数快照）",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "run.start"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "workflowName": {
+              "type": "string"
+            },
+            "parentRunId": {
+              "type": "string"
+            },
+            "params": {
+              "type": "object"
+            },
+            "dynamicMode": {
+              "type": "string",
+              "enum": [
+                "conventional",
+                "seedless"
+              ]
+            },
+            "resumeFrom": {
+              "type": "string"
+            },
+            "retryStepId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workflowName"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.run.complete": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "run.complete"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "completed"
+              ]
+            }
+          },
+          "required": [
+            "status"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.run.fail": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "run.fail"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.run.abort": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "run.abort"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.dispatch.submit": {
+      "type": "object",
+      "description": "步骤派发（4.2 起带 model/provider 归因）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "dispatchId"
+      ],
+      "properties": {
+        "type": {
+          "const": "dispatch.submit"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.dispatch.settle": {
+      "type": "object",
+      "description": "派发结算（归因取自派发时刻快照）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "dispatchId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "dispatch.settle"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "succeeded",
+                "failed"
+              ]
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.llm.request": {
+      "type": "object",
+      "description": "llm 步骤 LLM 调用前（组合 prompt 落盘供回放校验）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "llm.request"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "description": "组合后的完整 prompt（截断至 16k）",
+              "type": "string"
+            },
+            "modelRoute": {
+              "description": "路由标签（host route 名或 provider/model）",
+              "type": "string"
+            },
+            "taskKernel": {
+              "description": "task 步骤的聊天内核钩子",
+              "type": "string"
+            },
+            "taskModel": {
+              "description": "task 步骤钉死的模型",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "capability": {
+              "description": "步骤声明的 capability",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tier": {
+              "description": "本次路由所依据的难度档（可解释）",
+              "type": "string"
+            }
+          },
+          "required": [
+            "prompt",
+            "tier"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.llm.response": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "llm.response"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "output": {
+              "description": "结构化产出的 JSON 串（截断至 16k）",
+              "type": "string"
+            },
+            "modelRoute": {
+              "type": "string"
+            },
+            "taskKernel": {
+              "type": "string"
+            },
+            "taskModel": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "output"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.task.request": {
+      "type": "object",
+      "description": "task 步骤（可带内核钩子）调用前",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "task.request"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "description": "组合后的完整 prompt（截断至 16k）",
+              "type": "string"
+            },
+            "modelRoute": {
+              "description": "路由标签（host route 名或 provider/model）",
+              "type": "string"
+            },
+            "taskKernel": {
+              "description": "task 步骤的聊天内核钩子",
+              "type": "string"
+            },
+            "taskModel": {
+              "description": "task 步骤钉死的模型",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "capability": {
+              "description": "步骤声明的 capability",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tier": {
+              "description": "本次路由所依据的难度档（可解释）",
+              "type": "string"
+            }
+          },
+          "required": [
+            "prompt",
+            "tier"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.task.response": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "task.response"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "output": {
+              "description": "结构化产出的 JSON 串（截断至 16k）",
+              "type": "string"
+            },
+            "modelRoute": {
+              "type": "string"
+            },
+            "taskKernel": {
+              "type": "string"
+            },
+            "taskModel": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "output"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.awf.dispatch": {
+      "type": "object",
+      "description": "dispatch=awf-executor 步骤提交远端任务（本地中止/创建失败也记录）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "awf.dispatch"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "description": "平台 executor task id（创建失败时缺省）",
+              "type": "string"
+            },
+            "externalRef": {
+              "description": "幂等键；缺 dispatchId 时不含 dispatch 段",
+              "type": "string"
+            },
+            "capability": {
+              "type": "string"
+            },
+            "labels": {
+              "description": "扁平 string→string；含 cap.<capability>=1",
+              "type": "object"
+            },
+            "deadlineSec": {
+              "description": "远端 deadline（30–86400）",
+              "type": "number"
+            },
+            "status": {
+              "description": "done|failed|expired|cancelled|aborted|timeout|error|create-failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "externalRef",
+            "status"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.awf.settle": {
+      "type": "object",
+      "description": "远端任务结算（终态映射 / 本地中止 / 超时）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "awf.settle"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "description": "单次派发 id（4.2 归因；4.2 起的记录必填）",
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string"
+            },
+            "externalRef": {
+              "type": "string"
+            },
+            "status": {
+              "description": "done|failed|expired|cancelled|aborted|timeout|error|create-failed",
+              "type": "string"
+            },
+            "attempts": {
+              "description": "GET 轮询次数",
+              "type": "number"
+            },
+            "claimedBy": {
+              "description": "领取任务的执行器标识（平台返回时）",
+              "type": "string"
+            },
+            "truncated": {
+              "description": "平台截断了 output（64KB）",
+              "type": "boolean"
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "externalRef",
+            "status",
+            "attempts"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.hook.deny": {
+      "type": "object",
+      "description": "hook 链 deny 决策落盘",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "hook.deny"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "description": "step.check / step.settle / gate.resolve / shared.merge",
+              "type": "string"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "deny"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "patchKeys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "event",
+            "decision"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.hook.apply": {
+      "type": "object",
+      "description": "hook 链 modify 决策落盘",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "hook.apply"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "modify"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "patchKeys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "event",
+            "decision"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.gate.resolve": {
+      "type": "object",
+      "description": "approval / collab join 门禁决议",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "gate.resolve"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "gateId": {
+              "type": "string"
+            },
+            "decision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "by": {
+              "type": "string",
+              "enum": [
+                "hook"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "peerJid": {
+              "type": "string"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "gateId",
+            "decision"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.heal.start": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "heal.start"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.heal.apply": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId"
+      ],
+      "properties": {
+        "type": {
+          "const": "heal.apply"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.heal.fail": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "heal.fail"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.supervisor.route": {
+      "type": "object",
+      "description": "监督者路由决策（4.3 起带 effort 档位与理由）",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "supervisor.route"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "tier": {
+              "type": "string",
+              "enum": [
+                "easy",
+                "standard",
+                "hard"
+              ]
+            },
+            "via": {
+              "type": "string"
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "capability": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "effort": {
+              "description": "tier→VAS effort 五档映射（easy→low / standard→medium / hard→high）",
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ]
+            },
+            "reason": {
+              "description": "打档理由（可解释）",
+              "type": "string"
+            }
+          },
+          "required": [
+            "tier",
+            "via",
+            "provider",
+            "model",
+            "capability"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.supervisor.gate": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "supervisor.gate"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "gateId": {
+              "type": "string"
+            },
+            "rationale": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "gateId"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.supervisor.gate.resolve": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "supervisor.gate.resolve"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "gateId": {
+              "type": "string"
+            },
+            "decision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "applied": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "gateId",
+            "decision",
+            "applied"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.supervisor.patch": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "supervisor.patch"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "rationale": {
+              "type": "string"
+            },
+            "stepIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "diff": {
+              "$ref": "#/$defs/WorkflowPatchDiff"
+            }
+          },
+          "required": [
+            "stepIds"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.review.task.seed": {
+      "type": "object",
+      "description": "无种子运行时注入的评审 task 种子",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "review.task.seed"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "kernel": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "stepId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kernel",
+            "model",
+            "stepId"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.collab.peer.bound": {
+      "type": "object",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "collab.peer.bound"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "loopId": {
+              "type": "string"
+            },
+            "slot": {
+              "type": "string"
+            },
+            "jid": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "open": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "loopId",
+            "slot",
+            "jid",
+            "kind",
+            "open"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.budget.exceeded": {
+      "type": "object",
+      "description": "settle 边界预算超限，转 awaiting_input（派发暂停，等用户决议）",
+      "required": [
+        "type",
+        "ts",
+        "stepId",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "budget.exceeded"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "stepId": {
+          "description": "步骤 id（4.2 归因）",
+          "type": "string"
+        },
+        "dispatchId": {
+          "type": "string"
+        },
+        "model": {
+          "description": "派发时解析出的模型（4.2 归因；不可得则缺省）",
+          "type": "string"
+        },
+        "provider": {
+          "description": "派发时解析出的 provider（4.2 归因）",
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "$ref": "#/$defs/BudgetUsage"
+            },
+            "limits": {
+              "description": "spec.budget 上限（maxTokens/maxCost）",
+              "type": "object"
+            },
+            "over": {
+              "description": "全部触顶维度",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/BudgetOver"
+              }
+            }
+          },
+          "required": [
+            "used",
+            "limits",
+            "over"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "transcriptEvent.budget.resolved": {
+      "type": "object",
+      "description": "预算门决议（continue=本次放行；abort=中止 Run）",
+      "required": [
+        "type",
+        "ts",
+        "data"
+      ],
+      "properties": {
+        "type": {
+          "const": "budget.resolved"
+        },
+        "ts": {
+          "type": "string",
+          "description": "ISO-8601 落盘时间（appendTranscriptEvent 自动补）"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "used": {
+              "$ref": "#/$defs/BudgetUsage"
+            },
+            "limits": {
+              "type": "object"
+            },
+            "decision": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "waived": {
+              "description": "true = 本次运行不再受预算限制",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "used",
+            "limits",
+            "decision",
+            "waived"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "agentEvent": {
+      "type": "object",
+      "description": "ACP agent/event 通知（无 ts 字段）",
+      "required": [
+        "type"
+      ],
+      "anyOf": [
+        {
+          "$ref": "#/$defs/agentEvent.notify"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.run.started"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.run.updated"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.run.completed"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.run.failed"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.spec.patched"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.step.dispatched"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.step.settled"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.step.blocked"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.shared.updated"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.gate.requested"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.gate.resolved"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.capabilities"
+        },
+        {
+          "$ref": "#/$defs/agentEvent.workflow.collab.peer.bound"
+        }
+      ]
+    },
+    "transcriptEvent": {
+      "type": "object",
+      "description": "transcript JSONL 记录（appendTranscriptEvent 落盘，必带 ts）",
+      "required": [
+        "type",
+        "ts"
+      ],
+      "anyOf": [
+        {
+          "$ref": "#/$defs/transcriptEvent.run.start"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.run.complete"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.run.fail"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.run.abort"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.dispatch.submit"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.dispatch.settle"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.llm.request"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.llm.response"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.task.request"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.task.response"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.awf.dispatch"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.awf.settle"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.hook.deny"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.hook.apply"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.gate.resolve"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.heal.start"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.heal.apply"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.heal.fail"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.supervisor.route"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.supervisor.gate"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.supervisor.gate.resolve"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.supervisor.patch"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.review.task.seed"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.collab.peer.bound"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.budget.exceeded"
+        },
+        {
+          "$ref": "#/$defs/transcriptEvent.budget.resolved"
+        }
+      ]
+    }
+  }
+}

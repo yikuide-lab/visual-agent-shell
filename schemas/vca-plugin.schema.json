@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visual-agent-shell.local/schemas/vca-plugin.schema.json",
+  "title": "VAS vca-plugin.json (manifest v1)",
+  "description": "Static resource pack manifest. Host does not execute plugin JS. Aligns with sanitizePluginManifest in src/main/plugins.ts.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._@-]{1,80}$",
+      "description": "Stable plugin id; install path is userData/plugins/<name>/."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "default": 1,
+      "description": "Manifest schema major. Omitted = 1. Values greater than host support fail closed."
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Package version. Loose semver (X.Y.Z with optional pre/build) required for same-name upgrade comparison; otherwise force reinstall."
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["sha256"],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 of the plugin file tree (see docs/plugin-spec.md). Sidecar integrity.sha256 is also accepted."
+        }
+      },
+      "description": "Optional integrity declaration verified at install time."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "skills": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "Paths relative to plugin root; each must contain SKILL.md and stay inside the plugin dir."
+    },
+    "mcpServers": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9._-]{1,64}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mcpServer"
+      },
+      "description": "MCP configs contributed as resources (not a plugin type). User settings.mcpServers always wins on name clash."
+    },
+    "commands": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/command"
+      },
+      "description": "v1: metadata + Composer slash (prompt / shell-ui only; no plugin JS)."
+    },
+    "hooks": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/hook"
+      },
+      "description": "Static HookConfig fragments merged as managed > plugin > user. program must be HOOK_PROGRAMS allowlisted; host does not execute plugin JS."
+    }
+  },
+  "$defs": {
+    "hook": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["event", "program", "args"],
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": [
+            "turn.started",
+            "turn.completed",
+            "turn.step",
+            "tool.started",
+            "tool.completed",
+            "tool.check",
+            "tool.describe",
+            "prompt.submit",
+            "permission.requested",
+            "permission.resolved",
+            "session.created",
+            "session.closed"
+          ]
+        },
+        "program": {
+          "type": "string",
+          "enum": [
+            "node",
+            "python3",
+            "bash",
+            "sh",
+            "echo",
+            "notify-send",
+            "paplay",
+            "afplay",
+            "git",
+            "curl",
+            "logger"
+          ]
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "maxLength": 500 }
+        },
+        "enabled": { "type": "boolean", "default": true },
+        "kernelFilter": { "type": "string", "maxLength": 40 },
+        "onError": { "type": "string", "enum": ["fail-open", "fail-closed"] }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+          "description": "Slash invoke name; omitted → slugify(title)."
+        },
+        "action": {
+          "type": "string",
+          "enum": ["prompt", "shell-ui"],
+          "default": "prompt",
+          "description": "prompt = fill/send Composer text; shell-ui = whitelist shell SlashAction via args[0]."
+        },
+        "submit": {
+          "type": "boolean",
+          "default": false,
+          "description": "When action=prompt, true sends immediately; false only fills the input."
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "type": "string" },
+          "description": "prompt: message fragments joined by space; shell-ui: args[0] must be a whitelist SlashAction id."
+        }
+      }
+    },
+    "mcpServer": {
+      "oneOf": [
+        { "$ref": "#/$defs/mcpStdio" },
+        { "$ref": "#/$defs/mcpRemote" }
+      ]
+    },
+    "mcpStdio": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "command"],
+      "properties": {
+        "type": { "const": "stdio" },
+        "enabled": { "type": "boolean", "default": true },
+        "command": { "type": "string", "minLength": 1 },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "timeoutMs": { "type": "number", "exclusiveMinimum": 0 },
+        "source": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "mcpRemote": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "url"],
+      "properties": {
+        "type": { "const": "remote" },
+        "enabled": { "type": "boolean", "default": true },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "transport": { "enum": ["v2", "compat"] },
+        "headers": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "timeoutMs": { "type": "number", "exclusiveMinimum": 0 },
+        "source": { "type": "string", "maxLength": 200 }
+      }
+    }
+  }
+}

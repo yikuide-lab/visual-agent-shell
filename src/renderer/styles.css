@@ -1,0 +1,11 @@
+/* Visual Agent Shell 渲染层样式入口（UI 计划 §2.6 拆分）。
+   各分片在 styles/ 下按级联顺序排列，@import 顺序即层叠顺序，调整须整组评审；
+   新规则写入对应域文件，勿加在本文件。 */
+@import "./styles/tokens.css";
+@import "./styles/layout.css";
+@import "./styles/chat.css";
+@import "./styles/modals.css";
+@import "./styles/workflow.css";
+@import "./styles/panels.css";
+@import "./styles/workspace.css";
+@import "./styles/extras.css";

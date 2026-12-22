@@ -1,0 +1,99 @@
+apiVersion: workflow-wise/v1
+kind: Workflow
+metadata:
+  name: multi-model-doc-review
+  title: Multi-Model Document Review & Summary
+  description: |-
+    Runs a document through three independent reviewer models to collect complementary critiques, synthesizes their findings into a summary with action items, then requires human approval before publishing.
+spec:
+  steps:
+  - id: ingest
+    type: script
+    run: |
+      set -euo pipefail
+      echo "Fetching and normalizing document: $DOCUMENT"
+      # Placeholder: pull the source document, strip formatting, split into sections
+      mkdir -p .review
+      cp "$DOCUMENT" .review/source.md 2>/dev/null || echo "$DOCUMENT" > .review/source.md
+      wc -l .review/source.md
+      echo "Normalized document written to .review/source.md"
+  - id: review-structure
+    type: llm
+    deps:
+    - ingest
+    prompt: |
+      You are Reviewer A, focused on STRUCTURE and LOGICAL FLOW.
+      Read the document at .review/source.md.
+      Report:
+        - outline of the actual argument as written
+        - sections that are missing, misplaced, or redundant
+        - where the reasoning does not follow
+      Return concise markdown with a severity tag (high/medium/low) per finding.
+    role: reviewer-structure
+  - id: review-clarity
+    type: llm
+    deps:
+    - ingest
+    prompt: |
+      You are Reviewer B, focused on CLARITY, LANGUAGE and AUDIENCE FIT.
+      Read the document at .review/source.md.
+      Report ambiguous sentences, undefined terms, jargon, tone problems,
+      and any claim that a reader cannot verify from the text alone.
+      Return concise markdown with a severity tag (high/medium/low) per finding.
+    role: reviewer-clarity
+  - id: review-risk
+    type: llm
+    deps:
+    - ingest
+    prompt: |
+      You are Reviewer C, focused on RISK, CORRECTNESS and COMPLIANCE.
+      Read the document at .review/source.md.
+      Flag factual or citation gaps, unsafe advice, missing caveats,
+      and anything that could expose the organization to liability.
+      Return concise markdown with a severity tag (high/medium/low) per finding.
+    role: reviewer-risk
+  - id: synthesize
+    type: llm
+    deps:
+    - review-structure
+    - review-clarity
+    - review-risk
+    prompt: |
+      You are the synthesizer. Three independent reviewers produced findings in
+      .review/structure-findings.md, .review/clarity-findings.md and
+      .review/risk-findings.md.
+
+      Produce a single review report containing:
+        1. Executive summary of the document (<= 150 words).
+        2. Consensus issues — flagged by two or more reviewers.
+        3. Divergent opinions — where reviewers disagree, note who said what.
+        4. Prioritized action list, highest severity first.
+        5. Overall readiness verdict: ready / ready-with-edits / not-ready.
+      Write the report to .review/report.md.
+    role: synthesizer
+  - id: approve
+    type: approval
+    deps:
+    - synthesize
+    question: Review the synthesized report at .review/report.md. Publish it and the prioritized action list?
+    options:
+    - approved
+    - approved-with-edits
+    - rejected
+    pass:
+    - approved
+    - approved-with-edits
+  - id: publish
+    type: script
+    deps:
+    - approve
+    run: |
+      set -euo pipefail
+      echo "Publishing review report for $DOCUMENT"
+      test -f .review/report.md
+      # Placeholder: post the report to the review channel / ticket
+      cat .review/report.md
+      echo "Published."
+    acceptance:
+    - .review/report.md exists and is non-empty
+    - Publish step exits with status 0

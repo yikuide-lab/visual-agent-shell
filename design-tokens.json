@@ -1,0 +1,76 @@
+{
+  "$schema": "https://visual-agent-shell.local/schemas/design-tokens.v1.json",
+  "version": 1,
+  "description": "Visual Agent Shell (VAS) platform-agnostic design tokens — single source of truth shared by Electron/CSS (tokens.css) and Rust/GPUI.",
+  "colors": {
+    "dark": {
+      "bg-0": "#06080b",
+      "bg-1": "#151b22",
+      "bg-2": "#1b222b",
+      "bg-3": "#212934",
+      "bg-code": "#0b0e14",
+      "border": "#2b3541",
+      "border-soft": "#1f2630",
+      "border-1": "#2f3946",
+      "border-strong": "#424e5e",
+      "border-card": "#36414f",
+      "text-0": "#e8eef5",
+      "text-1": "#a3afbe",
+      "text-2": "#8794a5",
+      "accent": "#3ecfc4",
+      "accent-ink": "#06201c",
+      "green": "#3dcf8f",
+      "amber": "#e8b15a",
+      "red": "#ef6b6b",
+      "purple": "#8b9cf7",
+      "c-white": "#ffffff",
+      "c-black": "#000000",
+      "cat-blue": "#6b9bd1",
+      "cat-green": "#7cb87c",
+      "cat-gold": "#c9a227",
+      "cat-coral": "#c47a6a",
+      "cat-violet": "#9a7bb8",
+      "cat-teal": "#4aa3a3",
+      "cat-bronze": "#b08a4a"
+    }
+  },
+  "fontSizePx": {
+    "fs-xs": 11,
+    "fs-sm": 12,
+    "fs-md": 13,
+    "fs-lg": 14,
+    "fs-xl": 16,
+    "fs-2xl": 20
+  },
+  "spacingPx": {
+    "sp-1": 4,
+    "sp-2": 8,
+    "sp-3": 12,
+    "sp-4": 16,
+    "sp-5": 24,
+    "sp-6": 32,
+    "rail-w": 48
+  },
+  "radiusPx": {
+    "radius-xs": 4,
+    "radius-s": 6,
+    "radius": 8,
+    "radius-lg": 12,
+    "radius-full": 999
+  },
+  "durationMs": {
+    "dur-1": 120,
+    "dur-2": 180,
+    "dur-3": 280
+  },
+  "zIndex": {
+    "z-base": 1,
+    "z-rail": 10,
+    "z-sticky": 20,
+    "z-dropdown": 40,
+    "z-drawer": 60,
+    "z-modal": 100,
+    "z-popover": 150,
+    "z-toast": 200
+  }
+}

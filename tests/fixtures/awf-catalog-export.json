@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "updatedAt": "2026-10-11T12:00:00.000Z",
+  "domains": [
+    {
+      "id": "general",
+      "title": "通用",
+      "description": "跨领域常见能力",
+      "version": 1,
+      "updatedAt": "2026-10-11T12:00:00.000Z",
+      "capabilities": [
+        {
+          "id": "coding",
+          "title": "编码",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        },
+        {
+          "id": "review",
+          "title": "评审",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        },
+        {
+          "id": "analysis",
+          "title": "分析",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        },
+        {
+          "id": "writing",
+          "title": "写作",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        },
+        {
+          "id": "general",
+          "title": "通用",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        }
+      ]
+    },
+    {
+      "id": "software-dev",
+      "title": "软件开发",
+      "description": "示例业务领域",
+      "version": 1,
+      "updatedAt": "2026-10-11T12:00:00.000Z",
+      "capabilities": [
+        {
+          "id": "software-dev.coding",
+          "title": "编码",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        },
+        {
+          "id": "software-dev.review",
+          "title": "代码评审",
+          "common": true,
+          "classHints": {
+            "easy": "realtime",
+            "standard": "balanced",
+            "hard": "deliberative"
+          }
+        }
+      ]
+    }
+  ],
+  "difficulties": [
+    {
+      "id": "easy",
+      "title": "简单",
+      "rank": 10,
+      "description": "低延迟 / 轻量任务"
+    },
+    {
+      "id": "standard",
+      "title": "标准",
+      "rank": 20,
+      "description": "默认档"
+    },
+    {
+      "id": "hard",
+      "title": "困难",
+      "rank": 30,
+      "description": "深度思考 / 高成本"
+    },
+    {
+      "id": "critical",
+      "title": "关键",
+      "rank": 40,
+      "description": "最高审慎档（扩展示例）"
+    }
+  ],
+  "roles": [
+    {
+      "id": "coding",
+      "title": "编码",
+      "domainIds": ["general"]
+    },
+    {
+      "id": "review",
+      "title": "评审",
+      "domainIds": ["general"]
+    },
+    {
+      "id": "analysis",
+      "title": "分析",
+      "domainIds": ["general"]
+    },
+    {
+      "id": "writing",
+      "title": "写作",
+      "domainIds": ["general"]
+    },
+    {
+      "id": "general",
+      "title": "通用",
+      "domainIds": ["general"]
+    },
+    {
+      "id": "software-dev.coding",
+      "title": "编码",
+      "domainIds": ["software-dev"]
+    },
+    {
+      "id": "software-dev.review",
+      "title": "代码评审",
+      "domainIds": ["software-dev"]
+    },
+    {
+      "id": "architect",
+      "title": "架构师",
+      "description": "跨领域角色示例",
+      "domainIds": []
+    }
+  ]
+}

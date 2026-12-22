@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visual-agent-shell.local/schemas/vas-resource-v1.schema.json",
+  "title": "VAS resource discovery protocol (vas-resource/v1)",
+  "description": "Remote capability discovery for workflows. Wire format for GET /.well-known/vas-resource/v1/manifest, POST .../discover and POST .../invoke. Deliberately independent from AWF: AWF distributes, this describes what's reachable right now. Aligns with src/shared/resource-registry.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "node", "generatedAt", "resources"],
+  "properties": {
+    "protocol": {
+      "const": "vas-resource/v1",
+      "description": "Exact string match. An unknown value means the whole manifest is ignored (fail-closed) — never a best-effort parse."
+    },
+    "node": { "$ref": "#/$defs/node" },
+    "generatedAt": {
+      "type": "string",
+      "description": "ISO-8601 timestamp the manifest was produced."
+    },
+    "expiresAt": {
+      "type": "string",
+      "description": "ISO-8601 short TTL. A missing or past value makes every entry in this manifest invisible (fail-closed). Stale cache must not keep working."
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "$ref": "#/$defs/resource" }
+    },
+    "signature": {
+      "$ref": "#/$defs/signature",
+      "description": "Optional when the peer is loopback and reached over plain HTTP; required for any non-loopback peer."
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+          "description": "Installation-stable id (same mechanism as deviceId). Also the authority segment of every local resource URI."
+        },
+        "name": { "type": "string", "maxLength": 120 },
+        "version": { "type": "string", "maxLength": 40 },
+        "vendor": { "type": "string", "maxLength": 120 },
+        "trustDomain": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Trust-root namespace this node's signatures belong to."
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri", "kind", "distance"],
+      "description": "One capability. A manifest is a catalogue, not an authorization: nothing here is usable without an effective grant (src/shared/resource-grants.ts).",
+      "properties": {
+        "uri": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(tool|mcp|agent|workflow)://[A-Za-z0-9._-]{1,64}/[a-z0-9][a-z0-9._/-]{0,127}$",
+          "description": "Canonical handle. kind://authority/path. Must agree with kind/distance: authority 'local' implies distance 'local', otherwise 'remote'. A disagreeing entry is dropped whole."
+        },
+        "kind": { "enum": ["tool", "mcp", "agent", "workflow"] },
+        "distance": { "enum": ["local", "remote"] },
+        "authority": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Derived from uri. Optional on the wire as a convenience for readers; receivers MUST recompute it from uri and ignore this field — otherwise a peer could claim an authority its URI does not carry."
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Derived from uri. Same rule as authority: recomputed, never trusted as sent."
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "version": { "type": "string", "maxLength": 40 },
+        "interfaces": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/interface" }
+        },
+        "operations": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/operation" }
+        },
+        "labels": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": { "type": "string", "maxLength": 64 }
+        },
+        "limits": { "$ref": "#/$defs/limits" },
+        "requires": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+          "description": "Self-declared policy preconditions (e.g. [\"signed\"]). Plain tokens, never URIs."
+        }
+      }
+    },
+    "interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol"],
+      "description": "A way to actually call the resource. Four resource kinds converge on three protocols.",
+      "properties": {
+        "protocol": { "enum": ["mcp", "run", "inproc"] },
+        "transport": { "enum": ["v2", "stdio"] },
+        "endpoint": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "http(s) only. Remote entries MUST be https — a bearer token must not cross plain HTTP. Absent for inproc and stdio; an interface declaring an endpoint it cannot have is dropped."
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["none", "bearer"] },
+            "tokenRef": {
+              "type": "string",
+              "maxLength": 128,
+              "description": "LOCAL ALIAS ONLY. Secrets resolve on the consumer side from its own store and never travel in a manifest. A value that looks like a literal secret (sk-…, ghp_…, 40+ char base64/hex, 'Bearer …') causes the whole interface to be dropped rather than silently downgraded to unauthenticated."
+            }
+          }
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "risk": { "enum": ["read", "write"], "default": "read" },
+        "summary": { "type": "string", "maxLength": 300 }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 600000 },
+        "maxConcurrency": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "dailyCalls": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "value"],
+      "properties": {
+        "alg": { "const": "ed25519" },
+        "keyId": { "type": "string", "maxLength": 120 },
+        "value": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "base64 64-byte detached signature."
+        },
+        "signedOver": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "sha256: prefix + lowercase hex of the canonical JSON of this document with the 'signature' member removed. Both peers MUST derive the canonical form identically (shared canonicalize helper, not ad-hoc key order)."
+        }
+      }
+    },
+    "discoverRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["select"],
+      "properties": {
+        "select": { "$ref": "#/$defs/selector" }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Same shape as the in-process ResourceSelector (src/shared/resource-registry.ts) so local and remote discovery need no forked logic.",
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "enum": ["tool", "mcp", "agent", "workflow"] }
+        },
+        "authorities": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "pathPrefix": { "type": "string", "maxLength": 256 },
+        "labels": {
+          "type": "object",
+          "maxProperties": 32,
+          "additionalProperties": { "type": "string", "maxLength": 64 }
+        },
+        "text": { "type": "string", "maxLength": 200 },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      }
+    },
+    "discoverResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resources"],
+      "properties": {
+        "resources": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/resource" }
+        },
+        "truncated": { "type": "boolean", "default": false }
+      }
+    },
+    "invokeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fallback path for peers that do not speak MCP. Preferred path remains the declared interface.",
+      "properties": {
+        "resource": { "type": "string", "maxLength": 256 },
+        "operation": { "type": "string", "maxLength": 120 },
+        "args": { "type": "object" },
+        "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 600000 }
+      }
+    },
+    "invokeResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "isError": { "type": "boolean", "default": false },
+        "content": { "type": "array", "items": { "type": "object" } },
+        "truncated": { "type": "boolean", "default": false }
+      }
+    },
+    "errorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "description": "Errors mirror the McpErrorCode vocabulary in src/main/mcp-client.ts so callers can branch on one set of codes.",
+      "properties": {
+        "code": {
+          "enum": ["unauthorized", "not-found", "denied", "expired", "protocol", "internal"]
+        },
+        "message": { "type": "string", "maxLength": 500 },
+        "detail": { "type": "string", "maxLength": 2000 }
+      }
+    }
+  }
+}

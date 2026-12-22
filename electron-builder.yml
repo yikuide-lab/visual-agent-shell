@@ -1,0 +1,111 @@
+appId: dev.visualagentshell.app
+# 安装/运行路径用无空格标识（Linux /opt/visual-agent-shell、mac visual-agent-shell.app、
+# Windows %LOCALAPPDATA%\Programs\visual-agent-shell）；界面展示名保持 "Visual Agent Shell"，
+# 见下方 linux.desktop.Name / win.nsis.shortcutName+uninstallDisplayName / mac.extendInfo。
+# 注意：运行时 userData 目录在 src/main/index.ts 中显式固定为无空格 "visual-agent-shell"，
+# 不随 package.json 的 productName 变化。
+productName: visual-agent-shell
+# 产物名统一用无空格模板；NSIS 默认模板含 " Setup "，必须单独覆盖。
+artifactName: ${name}-${version}-${os}-${arch}.${ext}
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist-electron/**/*
+  - dist-renderer/**/*
+  - package.json
+  - LICENSE
+# mock 内核脚本必须位于 asar 之外：由系统 node 直接执行（asar 内文件无法被外部进程运行）
+extraResources:
+  # 应用图标（运行时任务栏/窗口用，主进程按 resourcesPath 解析）
+  - from: build/icons
+    to: icons
+  - from: resources/mock-agent.mjs
+    to: mock-agent.mjs
+  - from: resources/mock-workflow-agent.mjs
+    to: mock-workflow-agent.mjs
+  - from: resources/mock-claude-agent.mjs
+    to: mock-claude-agent.mjs
+  - from: resources/mock-codex-agent.mjs
+    to: mock-codex-agent.mjs
+  - from: resources/mock-gemini-agent.mjs
+    to: mock-gemini-agent.mjs
+  - from: resources/workflow-agent.mjs
+    to: workflow-agent.mjs
+  - from: resources/workflow-llm-client.mjs
+    to: workflow-llm-client.mjs
+  - from: resources/hook-runner.mjs
+    to: hook-runner.mjs
+  # workflow-agent 相对 import 的模块（静态 import，缺一内核即起不来）
+  - from: resources/workflow-hooks.mjs
+    to: workflow-hooks.mjs
+  - from: resources/workflow-budget.mjs
+    to: workflow-budget.mjs
+  - from: resources/gateway-route-coerce.mjs
+    to: gateway-route-coerce.mjs
+  - from: resources/workflow-collab-peer.mjs
+    to: workflow-collab-peer.mjs
+  - from: resources/workflow-doc-edit.mjs
+    to: workflow-doc-edit.mjs
+  - from: resources/workflow-heal.mjs
+    to: workflow-heal.mjs
+  - from: resources/workflow-machine-settings.mjs
+    to: workflow-machine-settings.mjs
+  - from: resources/workflow-output-voice.mjs
+    to: workflow-output-voice.mjs
+  - from: resources/workflow-step-route.mjs
+    to: workflow-step-route.mjs
+  - from: resources/workflow-supervisor-route.mjs
+    to: workflow-supervisor-route.mjs
+  # 内置 MCP 能力（browser use / computer use），系统 node 直接执行
+  - from: resources/mcp-browser.mjs
+    to: mcp-browser.mjs
+  - from: resources/mcp-playwright.mjs
+    to: mcp-playwright.mjs
+  - from: resources/mcp-computer.mjs
+    to: mcp-computer.mjs
+  - from: resources/mcp-computer-linux.mjs
+    to: mcp-computer-linux.mjs
+  - from: resources/mcp-vas-shell.mjs
+    to: mcp-vas-shell.mjs
+  - from: resources/vas-agent-stdio.mjs
+    to: vas-agent-stdio.mjs
+  # workflow 引擎 vendored 副本（workflow-agent 以相对路径 import）
+  - from: resources/workflow-engine
+    to: workflow-engine
+  # 内置工作流模板
+  - from: resources/workflow-templates
+    to: workflow-templates
+extraMetadata:
+  main: dist-electron/main/index.js
+linux:
+  icon: build/icons
+  target:
+    - AppImage
+    - deb
+    - rpm
+  category: Development
+  maintainer: community
+  desktop:
+    Name: Visual Agent Shell
+    Comment: 通用可视化编码智能体桌面（可切换内核）
+mac:
+  target:
+    - dmg
+  category: public.app-category.developer-tools
+  # 单 PNG ≥512 由 app-builder 自动转 icns/ico
+  icon: build/icons/512x512.png
+  # bundle 目录名用无空格标识（visual-agent-shell.app），Finder/菜单栏展示名保持产品名
+  extendInfo:
+    CFBundleDisplayName: Visual Agent Shell
+    CFBundleName: Visual Agent Shell
+win:
+  target:
+    - nsis
+  icon: build/icons/512x512.png
+nsis:
+  # 安装器文件名不用默认的 "${productName} Setup ${version}"（含空格）
+  artifactName: ${name}-${version}-setup-${arch}.${ext}
+  # 开始菜单/桌面快捷方式名、卸载列表显示名保持带空格的产品名（默认会退化为 visual-agent-shell）
+  shortcutName: Visual Agent Shell
+  uninstallDisplayName: Visual Agent Shell ${version}

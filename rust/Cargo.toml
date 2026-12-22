@@ -1,0 +1,55 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vas-protocol",
+    "crates/vas-client",
+    "crates/vas-gui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license-file = "../LICENSE"
+publish = false
+
+[workspace.dependencies]
+vas-protocol = { path = "crates/vas-protocol" }
+vas-client = { path = "crates/vas-client" }
+
+# Strictly pin Kuddev/gpui-component and all Kuddev/zed crates to the same revision
+# (matches Kuddev/gpui-component@main Cargo.toml).
+gpui-component = { git = "https://github.com/Kuddev/gpui-component", branch = "main", features = ["tree-sitter-languages"] }
+gpui-component-assets = { git = "https://github.com/Kuddev/gpui-component", branch = "main" }
+gpui = { git = "https://github.com/Kuddev/zed", rev = "7c662384cd77c1d1e1566206920e3a420ea6767b" }
+gpui_platform = { git = "https://github.com/Kuddev/zed", rev = "7c662384cd77c1d1e1566206920e3a420ea6767b", features = ["font-kit", "x11", "wayland", "runtime_shaders"] }
+gpui_macros = { git = "https://github.com/Kuddev/zed", rev = "7c662384cd77c1d1e1566206920e3a420ea6767b" }
+reqwest_client = { git = "https://github.com/Kuddev/zed", rev = "7c662384cd77c1d1e1566206920e3a420ea6767b" }
+
+anyhow = "1"
+async-channel = "2.3"
+serde = { version = "1.0.219", features = ["derive"] }
+serde_json = "1"
+smol = "2"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.dev]
+codegen-units = 16
+debug = "limited"
+split-debuginfo = "unpacked"
+
+# Optimize heavy layout/rendering/parsing dependencies even in dev builds so GPUI stays fluid.
+[profile.dev.package]
+gpui = { opt-level = 3 }
+gpui_platform = { opt-level = 3 }
+gpui_macros = { opt-level = 3 }
+taffy = { opt-level = 3 }
+resvg = { opt-level = 3 }
+rustybuzz = { opt-level = 3 }
+ttf-parser = { opt-level = 3 }
+smol = { opt-level = 3 }
+tree-sitter = { opt-level = 3 }
+sum_tree = { opt-level = 3 }
+ropey = { opt-level = 3 }
+markdown = { opt-level = 3 }
+html5ever = { opt-level = 3 }

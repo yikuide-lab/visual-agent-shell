@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://visual-agent-shell.local/schemas/vca-plugin-catalog.schema.json",
+  "title": "VAS plugin catalog index (v1)",
+  "description": "Static JSON index for plugin discovery. Independent from AWF workflow catalog. Aligns with src/shared/plugin-catalog.ts.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["plugins"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "default": 1
+    },
+    "updatedAt": { "type": "string", "maxLength": 64 },
+    "plugins": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["name", "version", "downloadUrl", "sha256"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._@-]{1,80}$"
+        },
+        "version": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 500 },
+        "publisher": { "type": "string", "maxLength": 120 },
+        "downloadUrl": {
+          "type": "string",
+          "description": "http(s) or file URL of the plugin zip"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 of zip bytes (verified before P5 install)"
+        },
+        "signature": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional Ed25519 detached signature (base64 or 128-hex) over UTF-8(lowercase sha256 hex). Verified against settings.plugins.trustRoots + builtin roots (P6b)."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+/* ============ Visual Agent Shell (VAS) — 设计系统 ============
+   港湾青绿品牌 + Orca 式壳层纪律：content hero、细线分割、功能色克制、少光晕少浮雕。
+   breeze（清新）表面 token 由 ThemePanel.applyTheme 内联覆盖，切换离开时 removeProperty。 */
+:root {
+  /* 更深、层级更近：chrome 退后，主内容区相对抬亮（v1.1 定稿：bg-1/bg-0 ≥ 1.15，text-2 ≥ 4.5 AA） */
+  --bg-0: #06080b;
+  --bg-1: #151b22;
+  --bg-2: #1b222b;
+  --bg-3: #212934;
+  --border: #2b3541;
+  --border-soft: #1f2630;
+  --border-1: #2f3946;
+  --border-strong: #424e5e;
+  --border-card: #36414f;
+  --text-0: #e8eef5;
+  --text-1: #a3afbe;
+  --text-2: #8794a5;
+  /* 港湾 accent：仅选中 / 焦点 / 主操作，不铺大面积 soft fill */
+  --accent: #3ecfc4;
+  --accent-soft: rgba(62, 207, 196, 0.10);
+  --accent-ink: #06201c;
+  /* 统一选中底与细边（6% accent 灰混 + 14% accent 描边） */
+  --sel-bg: color-mix(in srgb, var(--bg-2) 94%, var(--accent));
+  --sel-edge: color-mix(in srgb, var(--accent) 14%, var(--border-1));
+  /* 功能色：状态 / diff / 危险 */
+  --green: #3dcf8f;
+  --amber: #e8b15a;
+  --red: #ef6b6b;
+  --purple: #8b9cf7;
+  /* 中性原色（仅用于 color-mix 与彩底白字；其它 CSS 文件禁止直接写 hex） */
+  --c-white: #fff;
+  --c-black: #000;
+  /* 代码块 / 终端底色 */
+  --bg-code: #0b0e14;
+  /* 分类色：工作流节点类型 / 工具种类图标，低饱和，只做识别不做强调 */
+  --cat-blue: #6b9bd1;
+  --cat-green: #7cb87c;
+  --cat-gold: #c9a227;
+  --cat-coral: #c47a6a;
+  --cat-violet: #9a7bb8;
+  --cat-teal: #4aa3a3;
+  --cat-bronze: #b08a4a;
+  /* 字号 6 档：随「界面字号」缩放；其它 CSS 文件禁止写 px 字号（scripts/check-ui-tokens.mjs 守卫） */
+  --fs-xs: calc(11px * var(--ui-font-scale));
+  --fs-sm: calc(12px * var(--ui-font-scale));
+  --fs-md: calc(13px * var(--ui-font-scale));
+  --fs-lg: calc(14px * var(--ui-font-scale));
+  --fs-xl: calc(16px * var(--ui-font-scale));
+  --fs-2xl: calc(20px * var(--ui-font-scale));
+  /* 间距：2px 网格（≤12）+ 4px 网格；字面量须落在守卫白名单内 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --ui-font-scale: 1;
+  --ui-density: 1;
+  --ui-radius-scale: 1;
+  --ui-dur-scale: 1;
+  --dur-1: calc(120ms * var(--ui-dur-scale));
+  --dur-2: calc(180ms * var(--ui-dur-scale));
+  --dur-3: calc(280ms * var(--ui-dur-scale));
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* 略收圆角，避免厚卡片感 */
+  --radius: calc(8px * var(--ui-radius-scale));
+  --radius-s: calc(6px * var(--ui-radius-scale));
+  --radius-xs: calc(4px * var(--ui-radius-scale));
+  --radius-lg: calc(12px * var(--ui-radius-scale));
+  --radius-full: 999px;
+  --btn-h: calc(30px * var(--ui-density) * var(--ui-buttons-density, 1));
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+  /* 壳层密度（侧栏 / 底栏 / 窗格间隙） */
+  --chrome-pad: calc(8px * var(--ui-density));
+  --chrome-pad-s: calc(6px * var(--ui-density));
+  --pane-gap: 0px;
+  --rail-w: 48px;
+  --z-base: 1;
+  --z-rail: 10;
+  --z-sticky: 20;
+  --z-dropdown: 40;
+  --z-drawer: 60;
+  --z-modal: 100;
+  --z-popover: 150;
+  --z-toast: 200;
+  --mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root { height: 100%; }
+
+body {
+  font-family: var(--sans);
+  font-size: calc(14px * var(--ui-font-scale));
+  color: var(--text-0);
+  /* Orca：chrome 无装饰光晕 */
+  background: var(--bg-0);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  letter-spacing: 0.005em;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: color-mix(in srgb, var(--text-0) 40%, var(--bg-0));
+    --border-soft: color-mix(in srgb, var(--text-0) 28%, var(--bg-0));
+    --text-2: var(--text-1);
+  }
+}
