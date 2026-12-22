@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>A general-purpose visual desktop for coding agents, with switchable kernels.</strong><br>
-  It uses <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b> as execution kernels.
+  It uses <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b> as execution kernels.<br>
+  It includes <b>VAS workflows</b> for multi-step tasks and <b>visual study reading</b> for papers and documents.
 </p>
 
 <p align="center">
@@ -26,6 +27,8 @@ An Electron desktop shell that turns a coding-agent CLI into a visual desktop ap
 - **Switchable kernels**: one interface can switch freely among pi / dsh / Kimi CLI / OpenCode CLI, as well as the built-in Mock demo kernel. Each kernel runs as a separate child process in the project directory, and the desktop shell manages its full lifecycle.
 - **Unified protocol**: events from every kernel are normalized into one model (`src/shared/protocol.ts`): streaming messages, reasoning, tool-call cards, plans, and permission requests. The renderer only uses the unified protocol and does not depend on kernel differences.
 - **Visualization**: conversation stream, tool cards with a diff view, plan progress, permission dialogs, and a panel for raw kernel logs.
+- **VAS workflows**: organize multi-step tasks as a workflow graph, with visual design, parallel execution, approval gates, and report export. See [VAS workflows](#vas-workflows).
+- **Visual study reading**: read papers and documents in a three-pane reader, add annotations, ask reading questions, and generate visual interpretations of the whole text, selected passages, formulas, figures, and tables. See [Visual study reading](#visual-study-reading).
 - **Security boundaries**: the renderer is fully sandboxed (`contextIsolation` + `sandbox:true`, with no Node capabilities). Kernel program names are fixed in the launcher, and settings can only add arguments or environment variables. File access for the ACP client is limited to the session directory. The web service does not listen on external interfaces.
 
 ## Supported kernels
@@ -180,6 +183,52 @@ Script steps run shell commands with the permissions of the current user. The sc
 `workspace-only` restricts the working directory. It does not isolate the process or limit every file and network operation the command can perform.
 
 The workflow kernel specification is in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), and the report layout is described in [docs/workflow-report-document.md](docs/workflow-report-document.md). These documents are written in Chinese.
+
+## Visual study reading
+
+Visual study reading helps you understand papers and documents while keeping the original text in view. You can open it from the **Study** entry on the welcome page or from **Study paper** in the knowledge base. A local file, or a paper identified by DOI or arXiv, can be added to the reading queue.
+
+### Reader
+
+The reader has three panes:
+
+- **Outline**: the table of contents, for moving between sections.
+- **Document**: the PDF or Markdown text.
+- **Side panel**: the reading card, annotations, reading assistance, and visual interpretations.
+
+The PDF reader supports bilingual reflow, export of an annotated PDF, and dark and eye-comfort themes. Processing progress appears in the top bar, so reading can continue while the document is prepared.
+
+### Annotations and reading assistance
+
+- Selecting text opens a toolbar for annotations, reading assistance, translation, and copying.
+- Paragraph and section selections offer explanation, summary, and translation.
+- The reading assistance panel offers common questions about the whole document.
+- References in reading assistance answers, such as `[p12]` and `p12-b4`, can be clicked to return to the corresponding place in the text.
+- A reading card is drafted from the document. It is saved to the knowledge base after you confirm it.
+
+### Visual interpretation
+
+Visual interpretation turns a chosen part of the document into a diagram beside the original text. The diagram stays in the reader.
+
+| Object | Default diagram | Other diagrams |
+| --- | --- | --- |
+| Whole document | Argument map | Section structure, concept relationships |
+| Section | Reasoning chain within the section | Hierarchy of key points |
+| Selected paragraph or selected text | Reasoning steps; comparison when the text clearly compares items | Concept breakdown, comparison |
+| Several consecutive paragraphs | Relationships between paragraphs | Reasoning steps |
+| Formula | Breakdown of symbols | Derivation steps |
+| Figure | Guide to reading the figure | — |
+| Table | Comparison | — |
+
+- **Whole document**: use **Whole-document diagram** in the top bar or in the reading assistance panel.
+- **Selected text, paragraphs, sections, and ranges of paragraphs**: use **Diagram** on the selection toolbar.
+- **Formulas, figures, and tables**: use **Diagram** in the menu that opens when the region is clicked.
+
+The diagram opens on the **Diagram** tab in the side panel. Its points are based on the original text. Content that the original text does not state directly is marked as an inference. Nodes, symbols, steps, and source markers link back to the text: clicking one moves the document to that location and briefly highlights it.
+
+The prompt template is selected automatically from the object and the diagram type. Results are saved locally for each document. If the same object and diagram type are requested again and the source text has not changed, the saved result is shown. You can copy the diagram as text or save it to the notes for the document.
+
+The design of visual study reading is described in [docs/study-visual-reading.md](docs/study-visual-reading.md), and the learning features are described in [docs/learning.md](docs/learning.md). These documents are written in Chinese.
 
 ## Plugins
 

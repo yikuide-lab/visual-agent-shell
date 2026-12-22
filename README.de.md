@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Eine universelle visuelle Desktop-Anwendung für Coding-Agenten mit umschaltbaren Kernels.</strong><br>
-  Als Ausführungskernels dienen <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b>.
+  Als Ausführungskernels dienen <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b>.<br>
+  Enthalten sind <b>VAS-Workflows</b> für mehrstufige Aufgaben und das <b>visuelle Studienlesen</b> für Fachartikel und Dokumente.
 </p>
 
 <p align="center">
@@ -26,6 +27,8 @@ Eine Electron-Desktop-Oberfläche, die eine Coding-Agent-CLI in eine visuelle De
 - **Umschaltbare Kernels**: Dieselbe Oberfläche kann frei zwischen pi / dsh / Kimi CLI / OpenCode CLI und dem integrierten Mock-Demokernel wechseln. Jeder Kernel läuft als eigener Unterprozess im Projektverzeichnis, und die Desktop-Oberfläche verwaltet seinen gesamten Lebenszyklus.
 - **Einheitliches Protokoll**: Die Ereignisse aller Kernels werden in einem gemeinsamen Modell zusammengeführt (`src/shared/protocol.ts`): Streaming-Nachrichten, Denkprozesse, Karten für Tool-Aufrufe, Pläne und Berechtigungsanfragen. Der Renderer verwendet nur das einheitliche Protokoll und berücksichtigt keine Unterschiede zwischen den Kernels.
 - **Visualisierung**: Gesprächsverlauf, Tool-Karten mit Diff-Ansicht, Planfortschritt, Berechtigungsdialoge und ein Bereich für die unverarbeiteten Kernel-Protokolle.
+- **VAS-Workflows**: mehrstufige Aufgaben als Workflow-Graph organisieren, mit visuellem Entwurf, paralleler Ausführung, Freigabepunkten und Berichtsexport. Siehe [VAS-Workflows](#vas-workflows).
+- **Visuelles Studienlesen**: Fachartikel und Dokumente in einem dreispaltigen Lesebereich lesen, Anmerkungen hinzufügen, Lesefragen stellen und visuelle Interpretationen des gesamten Textes, ausgewählter Absätze, Formeln, Abbildungen und Tabellen erzeugen. Siehe [Visuelles Studienlesen](#visuelles-studienlesen).
 - **Sicherheitsgrenzen**: Der Renderer läuft vollständig in einer Sandbox (`contextIsolation` + `sandbox:true`, ohne Node-Funktionen). Die Programmnamen der Kernels sind im Starter festgelegt, und in den Einstellungen lassen sich nur Argumente oder Umgebungsvariablen ergänzen. Der Dateizugriff des ACP-Clients ist auf das Sitzungsverzeichnis beschränkt. Der Webdienst lauscht nicht auf externen Schnittstellen.
 
 ## Unterstützte Kernels
@@ -180,6 +183,52 @@ Skriptschritte führen Shell-Befehle mit den Rechten des aktuellen Benutzers aus
 `workspace-only` beschränkt das Arbeitsverzeichnis. Die Einstellung isoliert den Prozess nicht und begrenzt nicht alle Datei- und Netzwerkoperationen, die der Befehl ausführen kann.
 
 Die Spezifikation des Workflow-Kernels steht in [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), das Berichtslayout in [docs/workflow-report-document.md](docs/workflow-report-document.md). Diese Dokumente sind auf Chinesisch verfasst.
+
+## Visuelles Studienlesen
+
+Das visuelle Studienlesen hilft dabei, Fachartikel und Dokumente zu verstehen, während der Originaltext sichtbar bleibt. Es lässt sich über den Eintrag **Studienlesen** auf der Startseite oder über **Artikel studieren** in der Wissensdatenbank öffnen. Eine lokale Datei oder ein über DOI oder arXiv angegebener Artikel kann in die Lesewarteschlange aufgenommen werden.
+
+### Lesebereich
+
+Der Lesebereich besteht aus drei Spalten:
+
+- **Gliederung**: das Inhaltsverzeichnis, um zwischen Abschnitten zu wechseln.
+- **Dokument**: der Text als PDF oder Markdown.
+- **Seitenleiste**: die Lesekarte, Anmerkungen, Lesehilfe und visuelle Interpretationen.
+
+Der PDF-Lesebereich unterstützt zweisprachigen Textumbruch, den Export einer PDF-Datei mit Anmerkungen sowie ein dunkles Design und ein augenschonendes Design. Der Fortschritt der Verarbeitung wird in der oberen Leiste angezeigt, sodass während der Vorbereitung des Dokuments weitergelesen werden kann.
+
+### Anmerkungen und Lesehilfe
+
+- Beim Markieren von Text erscheint eine Werkzeugleiste für Anmerkungen, Lesehilfe, Übersetzung und Kopieren.
+- Für markierte Absätze und Abschnitte stehen Erklärung, Zusammenfassung und Übersetzung zur Verfügung.
+- Der Bereich für die Lesehilfe bietet häufig verwendete Fragen zum gesamten Dokument.
+- Verweise in den Antworten der Lesehilfe, etwa `[p12]` und `p12-b4`, lassen sich anklicken, um zur entsprechenden Stelle im Text zurückzukehren.
+- Aus dem Dokument wird ein Entwurf einer Lesekarte erstellt. Nach der Bestätigung wird sie in der Wissensdatenbank gespeichert.
+
+### Visuelle Interpretation
+
+Die visuelle Interpretation setzt einen ausgewählten Teil des Dokuments in ein Diagramm um und zeigt es neben dem Originaltext an. Das Diagramm bleibt im Lesebereich.
+
+| Objekt | Standarddiagramm | Weitere Diagramme |
+| --- | --- | --- |
+| Gesamtes Dokument | Argumentationsverlauf | Abschnittsstruktur, Beziehungen zwischen Begriffen |
+| Abschnitt | Argumentationskette innerhalb des Abschnitts | Hierarchie der Kernaussagen |
+| Ausgewählter Absatz oder ausgewählter Text | Argumentationsschritte; Vergleich, wenn der Text Elemente deutlich vergleicht | Aufschlüsselung von Begriffen, Vergleich |
+| Mehrere aufeinanderfolgende Absätze | Beziehungen zwischen den Absätzen | Argumentationsschritte |
+| Formel | Aufschlüsselung der Symbole | Herleitungsschritte |
+| Abbildung | Anleitung zum Lesen der Abbildung | — |
+| Tabelle | Vergleich | — |
+
+- **Gesamtes Dokument**: **Diagramm des gesamten Dokuments** in der oberen Leiste oder im Bereich der Lesehilfe verwenden.
+- **Ausgewählter Text, Absätze, Abschnitte und Bereiche aus mehreren Absätzen**: **Diagramm** in der Werkzeugleiste der Auswahl verwenden.
+- **Formeln, Abbildungen und Tabellen**: **Diagramm** im Menü verwenden, das sich beim Anklicken des Bereichs öffnet.
+
+Das Diagramm wird auf der Registerkarte **Diagramm** in der Seitenleiste geöffnet. Seine Aussagen beruhen auf dem Originaltext. Inhalte, die der Originaltext nicht unmittelbar nennt, werden als Schlussfolgerung gekennzeichnet. Knoten, Symbole, Schritte und Quellenmarkierungen führen zum Text zurück: Ein Klick verschiebt das Dokument an diese Stelle und hebt sie kurz hervor.
+
+Die Prompt-Vorlage wird anhand des Objekts und des Diagrammtyps automatisch ausgewählt. Die Ergebnisse werden für jedes Dokument lokal gespeichert. Wird dasselbe Objekt mit demselben Diagrammtyp erneut angefordert und hat sich der Ausgangstext nicht geändert, wird das gespeicherte Ergebnis angezeigt. Das Diagramm kann als Text kopiert oder in den Notizen zum Dokument gespeichert werden.
+
+Der Entwurf des visuellen Studienlesens steht in [docs/study-visual-reading.md](docs/study-visual-reading.md), die Lernfunktionen in [docs/learning.md](docs/learning.md). Diese Dokumente sind auf Chinesisch verfasst.
 
 ## Plugins
 

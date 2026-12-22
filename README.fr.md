@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Un bureau visuel polyvalent pour les agents de codage, avec des noyaux interchangeables.</strong><br>
-  Il utilise <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b> comme noyaux d’exécution.
+  Il utilise <b>pi</b> / <b>DeepSeek Harness (dsh)</b> / <b>Kimi CLI</b> / <b>OpenCode CLI</b> comme noyaux d’exécution.<br>
+  Il comprend les <b>workflows VAS</b> pour les tâches en plusieurs étapes et la <b>lecture d’étude visuelle</b> pour les articles et les documents.
 </p>
 
 <p align="center">
@@ -26,6 +27,8 @@ Une interface de bureau Electron qui transforme un CLI d’agent de codage en ap
 - **Noyaux interchangeables** : la même interface permet de passer librement entre pi / dsh / Kimi CLI / OpenCode CLI, ainsi que le noyau de démonstration Mock intégré. Chaque noyau s’exécute dans un sous-processus indépendant dans le répertoire du projet, et l’interface de bureau gère l’ensemble de son cycle de vie.
 - **Protocole unifié** : les événements de tous les noyaux sont normalisés dans un modèle unique (`src/shared/protocol.ts`) : messages en flux, processus de réflexion, cartes d’appels d’outils, plans et demandes d’autorisation. Le moteur de rendu utilise uniquement le protocole unifié et ne dépend pas des différences entre les noyaux.
 - **Visualisation** : flux de conversation, cartes d’outils avec vue des différences, progression du plan, fenêtres d’autorisation et panneau des journaux bruts du noyau.
+- **Workflows VAS** : organiser les tâches en plusieurs étapes sous forme de graphe de workflow, avec conception visuelle, exécution parallèle, points d’approbation et export de rapports. Voir [Workflows VAS](#workflows-vas).
+- **Lecture d’étude visuelle** : lire des articles et des documents dans un lecteur à trois volets, ajouter des annotations, poser des questions de lecture et générer des interprétations visuelles du texte entier, des passages sélectionnés, des formules, des figures et des tableaux. Voir [Lecture d’étude visuelle](#lecture-détude-visuelle).
 - **Limites de sécurité** : le moteur de rendu fonctionne entièrement dans un bac à sable (`contextIsolation` + `sandbox:true`, sans capacités Node). Les noms des programmes des noyaux sont fixés dans le lanceur, et les paramètres ne peuvent qu’ajouter des arguments ou des variables d’environnement. L’accès aux fichiers du client ACP est limité au répertoire de la session. Le service web n’écoute pas sur les interfaces externes.
 
 ## Noyaux pris en charge
@@ -180,6 +183,52 @@ Les étapes de script exécutent des commandes shell avec les droits de l’util
 `workspace-only` limite le répertoire de travail. Ce réglage n’isole pas le processus et ne limite pas toutes les opérations sur les fichiers et le réseau que la commande peut effectuer.
 
 La spécification du noyau de workflow se trouve dans [docs/workflow-kernel-spec.md](docs/workflow-kernel-spec.md), et la mise en page des rapports est décrite dans [docs/workflow-report-document.md](docs/workflow-report-document.md). Ces documents sont rédigés en chinois.
+
+## Lecture d’étude visuelle
+
+La lecture d’étude visuelle aide à comprendre des articles et des documents tout en gardant le texte original sous les yeux. Elle s’ouvre depuis l’entrée **Lecture d’étude** de la page d’accueil ou depuis **Étudier un article** dans la base de connaissances. Un fichier local, ou un article identifié par un DOI ou par arXiv, peut être ajouté à la file de lecture.
+
+### Lecteur
+
+Le lecteur comporte trois volets :
+
+- **Plan** : la table des matières, pour passer d’une section à l’autre.
+- **Document** : le texte au format PDF ou Markdown.
+- **Volet latéral** : la fiche de lecture, les annotations, l’aide à la lecture et les interprétations visuelles.
+
+Le lecteur PDF prend en charge la remise en page bilingue, l’export d’un PDF annoté, ainsi que les thèmes sombre et confort visuel. La progression du traitement apparaît dans la barre supérieure, ce qui permet de continuer la lecture pendant la préparation du document.
+
+### Annotations et aide à la lecture
+
+- La sélection de texte ouvre une barre d’outils pour les annotations, l’aide à la lecture, la traduction et la copie.
+- Les sélections de paragraphes et de sections proposent l’explication, le résumé et la traduction.
+- Le volet d’aide à la lecture propose des questions courantes sur l’ensemble du document.
+- Les références des réponses de l’aide à la lecture, telles que `[p12]` et `p12-b4`, peuvent être cliquées pour revenir à l’endroit correspondant du texte.
+- Une fiche de lecture est préparée à partir du document. Elle est enregistrée dans la base de connaissances après votre confirmation.
+
+### Interprétation visuelle
+
+L’interprétation visuelle transforme une partie choisie du document en schéma, affiché à côté du texte original. Le schéma reste dans le lecteur.
+
+| Objet | Schéma par défaut | Autres schémas |
+| --- | --- | --- |
+| Document entier | Carte de l’argumentation | Structure des sections, relations entre les concepts |
+| Section | Chaîne d’argumentation de la section | Hiérarchie des points clés |
+| Paragraphe sélectionné ou texte sélectionné | Étapes du raisonnement ; comparaison lorsque le texte compare clairement des éléments | Décomposition des concepts, comparaison |
+| Plusieurs paragraphes consécutifs | Relations entre les paragraphes | Étapes du raisonnement |
+| Formule | Décomposition des symboles | Étapes de la démonstration |
+| Figure | Guide de lecture de la figure | — |
+| Tableau | Comparaison | — |
+
+- **Document entier** : utilisez **Schéma du document entier** dans la barre supérieure ou dans le volet d’aide à la lecture.
+- **Texte sélectionné, paragraphes, sections et suites de paragraphes** : utilisez **Schéma** dans la barre d’outils de la sélection.
+- **Formules, figures et tableaux** : utilisez **Schéma** dans le menu qui s’ouvre lorsque la zone est cliquée.
+
+Le schéma s’ouvre dans l’onglet **Schéma** du volet latéral. Ses éléments reposent sur le texte original. Un contenu que le texte original n’énonce pas directement est signalé comme une inférence. Les nœuds, les symboles, les étapes et les repères de source renvoient au texte : un clic déplace le document vers cet endroit et le met brièvement en évidence.
+
+Le modèle d’instruction est choisi automatiquement selon l’objet et le type de schéma. Les résultats sont enregistrés localement pour chaque document. Si le même objet et le même type de schéma sont redemandés alors que le texte source n’a pas changé, le résultat enregistré est affiché. Le schéma peut être copié sous forme de texte ou enregistré dans les notes du document.
+
+La conception de la lecture d’étude visuelle est décrite dans [docs/study-visual-reading.md](docs/study-visual-reading.md), et les fonctions d’apprentissage dans [docs/learning.md](docs/learning.md). Ces documents sont rédigés en chinois.
 
 ## Extensions
 
